@@ -882,8 +882,6 @@ pub enum EscrowError {
     AllowlistLimitOutOfRange = 72,
     /// Adding an investor would exceed the configured allowlist capacity.
     AllowlistCapacityReached = 73,
-    /// A token amount did not meet the exact decimal-scale requirement for the funding token.
-    FundingTokenScaleInvalid = 74,
     /// [`StarfundEscrow::fund_batch`] received an empty entries vector.
     FundingBatchEmpty = 82,
     /// [`StarfundEscrow::fund_batch`] exceeded [`MAX_FUND_BATCH`].
@@ -922,16 +920,6 @@ pub enum EscrowError {
     NewFloorNotPositive = 196,
     /// [`StarfundEscrow::lower_min_contribution_floor`] did not strictly lower the floor.
     NewFloorNotLower = 197,
-    /// [`StarfundEscrow::raise_max_per_investor`] called when no per-investor cap was configured.
-    MaxPerInvestorCapNotConfigured = 198,
-    /// [`StarfundEscrow::raise_max_per_investor`] rejected a non-raising cap update.
-    MaxPerInvestorCapNotRaised = 199,
-    /// [`StarfundEscrow::lower_max_per_investor`] called while escrow is not open.
-    PerInvestorCapLowerNotOpen = 200,
-    /// [`StarfundEscrow::lower_max_per_investor`] rejected a non-positive cap value.
-    MaxPerInvestorCapNotPositive = 201,
-    /// [`StarfundEscrow::lower_max_per_investor`] did not strictly lower the cap.
-    MaxPerInvestorCapNotLowered = 202,
     /// [`StarfundEscrow::update_maturity`] called while escrow is not open.
     MaturityUpdateNotOpen = 79,
     /// [`StarfundEscrow::propose_admin`] nominated the current admin address.
@@ -1213,7 +1201,9 @@ pub enum EscrowError {
     /// A dispute has already been opened and is still active.
     DisputeAlreadyOpen = 250,
     /// No dispute is active for this escrow.
-    DisputeNotOpen = 285,
+    DisputeNotOpen = 305,
+    /// Dispute state cannot be modified after the escrow reached a terminal status.
+    DisputeEscrowTerminated = 311,
 
     /// [`StarfundEscrow::execute_callback`] called from an origin address different from the registered origin context.
     CallbackWrongOrigin = 286,
@@ -1273,9 +1263,9 @@ pub enum EscrowError {
     /// [`StarfundEscrow::unfund`] would leave a non-zero residual contribution below
     /// the configured `min_contribution_floor`.  Either unfund the full remaining
     /// contribution or keep the residual at or above the floor.
-    ResidualContributionBelowFloor = 268,
+    ResidualContributionBelowFloor = 306,
     /// [`StarfundEscrow::init`] assigned the same address to two or more distinct roles.
-    RoleAddressesMustBeDistinct = 268,
+    RoleAddressesMustBeDistinct = 307,
     /// [`StarfundEscrow::partial_settle`] called while `funded_amount == 0`.
     ///
     /// Closing funding early on an escrow with no investor contributions would write a
@@ -1284,13 +1274,15 @@ pub enum EscrowError {
     /// [`StarfundEscrow::compute_investor_payout`]. Reject at the transition instead.
     PartialSettleNoFunds = 209,
     /// [`StarfundEscrow::init`] configured token decimals above the supported maximum of 18.
-    FundingTokenDecimalsOutOfRange = 268,
+    FundingTokenDecimalsOutOfRange = 308,
     /// [`StarfundEscrow::init`] used the escrow contract address as the token or recipient.
     InitAddressIsContract = 269,
     /// [`StarfundEscrow::init`] configured `max_per_investor` above the funding target.
-    MaxPerInvestorExceedsAmount = 270,
+    MaxPerInvestorExceedsAmount = 309,
     /// [`StarfundEscrow::init`] configured `min_contribution` above `max_per_investor`.
-    MinContributionExceedsMaxPerInvestor = 271,
+    MinContributionExceedsMaxPerInvestor = 310,
+    /// [`StarfundEscrow::init`] configured `token_decimals` that do not match the token's `decimals()`.
+    FundingTokenDecimalsMismatch = 312,
 }
 
 #[inline(always)]

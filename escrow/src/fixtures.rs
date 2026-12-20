@@ -27,6 +27,10 @@ enum DataKey {
     Allowance(Address, Address),
     /// When `true`, `transfer` out of this address is rejected (failure-injection switch).
     FailOutgoing(Address),
+    /// Configured `decimals()` return value (defaults to `7` when unset).
+    Decimals,
+    /// When `true`, `decimals()` panics (failure-injection switch).
+    FailDecimals,
 }
 
 #[contractimpl]
@@ -49,6 +53,37 @@ impl DefaultMockToken {
             .persistent()
             .get(&DataKey::Balance(id))
             .unwrap_or(0)
+    }
+
+    /// Return the configured token decimals (defaults to `7`, matching SAC).
+    ///
+    /// Panics if [`Self::set_fail_decimals`] has been enabled.
+    pub fn decimals(env: Env) -> u32 {
+        let fail: bool = env
+            .storage()
+            .persistent()
+            .get(&DataKey::FailDecimals)
+            .unwrap_or(false);
+        if fail {
+            panic!("decimals rejected by the failure fixture");
+        }
+        env.storage()
+            .persistent()
+            .get(&DataKey::Decimals)
+            .unwrap_or(7)
+    }
+
+    /// Configure the `u32` value returned by [`Self::decimals`].
+    pub fn set_decimals(env: Env, decimals: u32) {
+        env.storage().persistent().set(&DataKey::Decimals, &decimals);
+    }
+
+    /// Make [`Self::decimals`] panic (`fail == true`) or return normally again.
+    ///
+    /// Deterministic failure fixture for tests that need `init` decimal metadata
+    /// lookup to fail against [`DefaultMockToken`].
+    pub fn set_fail_decimals(env: Env, fail: bool) {
+        env.storage().persistent().set(&DataKey::FailDecimals, &fail);
     }
 
     /// Make every `transfer` out of `from` fail (`fail == true`) or behave normally again.

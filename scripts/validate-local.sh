@@ -16,4 +16,9 @@ if [ -f "scripts/check-markdown-links.js" ]; then
   node scripts/check-markdown-links.js
 fi
 
+echo "=== 5. Checking exported function documentation coverage ==="
+if [ -f "scripts/check-doc-coverage.js" ]; then
+  node scripts/check-doc-coverage.js
+fi
+
 echo "=== Local validation passed successfully! ==="

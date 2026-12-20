@@ -325,6 +325,151 @@ fn init_rejects_token_decimals_that_differ_from_token_metadata() {
     super::assert_contract_error(result, EscrowError::FundingTokenDecimalsMismatch);
 }
 
+#[test]
+fn init_succeeds_with_default_mock_token_decimals() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (token_id, token_client) = crate::fixtures::deploy_default_mock_token(
+        &env,
+        soroban_sdk::String::from_str(&env, "Mock"),
+        soroban_sdk::String::from_str(&env, "MCK"),
+    );
+    assert_eq!(token_client.decimals(), 7);
+
+    let client = deploy(&env);
+    client.init(
+        &Address::generate(&env),
+        &soroban_sdk::String::from_str(&env, "INV-MOCK-7"),
+        &Address::generate(&env),
+        &10_000_000,
+        &800i64,
+        &0u64,
+        &token_id,
+        &None,
+        &Address::generate(&env),
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None::<i64>,
+        &Some(7u32),
+    );
+    assert_eq!(client.get_escrow().token_decimals, Some(7));
+}
+
+#[test]
+fn init_succeeds_with_default_mock_token_configured_decimals() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (token_id, token_client) = crate::fixtures::deploy_default_mock_token(
+        &env,
+        soroban_sdk::String::from_str(&env, "Mock6"),
+        soroban_sdk::String::from_str(&env, "MCK6"),
+    );
+    token_client.set_decimals(&6u32);
+    assert_eq!(token_client.decimals(), 6);
+
+    let client = deploy(&env);
+    client.init(
+        &Address::generate(&env),
+        &soroban_sdk::String::from_str(&env, "INV-MOCK-6"),
+        &Address::generate(&env),
+        &10_000_000,
+        &800i64,
+        &0u64,
+        &token_id,
+        &None,
+        &Address::generate(&env),
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None::<i64>,
+        &Some(6u32),
+    );
+    assert_eq!(client.get_escrow().token_decimals, Some(6));
+}
+
+#[test]
+fn init_fails_with_default_mock_token_decimals_mismatch() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (token_id, token_client) = crate::fixtures::deploy_default_mock_token(
+        &env,
+        soroban_sdk::String::from_str(&env, "Mock"),
+        soroban_sdk::String::from_str(&env, "MCK"),
+    );
+    token_client.set_decimals(&8u32);
+
+    let client = deploy(&env);
+    let result = client.try_init(
+        &Address::generate(&env),
+        &soroban_sdk::String::from_str(&env, "INV-MOCK-MIS"),
+        &Address::generate(&env),
+        &10_000_000,
+        &800i64,
+        &0u64,
+        &token_id,
+        &None,
+        &Address::generate(&env),
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None::<i64>,
+        &Some(6u32),
+    );
+    super::assert_contract_error(result, EscrowError::FundingTokenDecimalsMismatch);
+}
+
+#[test]
+fn init_fails_when_default_mock_token_decimals_failure_mode_enabled() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (token_id, token_client) = crate::fixtures::deploy_default_mock_token(
+        &env,
+        soroban_sdk::String::from_str(&env, "MockFail"),
+        soroban_sdk::String::from_str(&env, "MCKF"),
+    );
+    token_client.set_fail_decimals(&true);
+
+    let client = deploy(&env);
+    let result = client.try_init(
+        &Address::generate(&env),
+        &soroban_sdk::String::from_str(&env, "INV-MOCK-FL"),
+        &Address::generate(&env),
+        &10_000_000,
+        &800i64,
+        &0u64,
+        &token_id,
+        &None,
+        &Address::generate(&env),
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None,
+        &None::<i64>,
+        &Some(7u32),
+    );
+    assert_init_failed_without_persisting(&env, &client, result);
+}
+
 // ---------------------------------------------------------------------------
 // Shared helper
 // ---------------------------------------------------------------------------

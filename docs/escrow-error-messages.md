@@ -6,10 +6,10 @@ This document contains reference codes for typed `EscrowError` values emitted by
 
 | Error Name | Code | Description |
 |---|---|---|
-| `FundingTokenDecimalsOutOfRange` | 268 | `init` configured funding-token decimals above the supported maximum of 18. |
+| `FundingTokenDecimalsOutOfRange` | 308 | `init` configured funding-token decimals above the supported maximum of 18. |
 | `InitAddressIsContract` | 269 | `init` used the escrow contract address as the funding token, SME, or treasury address. |
-| `MaxPerInvestorExceedsAmount` | 270 | `init` configured `max_per_investor` above the funding target. |
-| `MinContributionExceedsMaxPerInvestor` | 271 | `init` configured `min_contribution` above `max_per_investor`. |
+| `MaxPerInvestorExceedsAmount` | 309 | `init` configured `max_per_investor` above the funding target. |
+| `MinContributionExceedsMaxPerInvestor` | 310 | `init` configured `min_contribution` above `max_per_investor`. |
 
 ## Settlement & Bounds Errors
 
@@ -67,7 +67,7 @@ Codes 36–41 (SEP-41 transfer-wrapper guards, also raised by `withdraw` and
 
 | Error Name | Code | Description |
 |---|---|---|
-| `RoleAddressesMustBeDistinct` | 268 | `init` assigned the same address to two or more of the admin, SME, and treasury roles. |
+| `RoleAddressesMustBeDistinct` | 307 | `init` assigned the same address to two or more of the admin, SME, and treasury roles. |
 
 ## Unfund Errors
 

@@ -53,6 +53,15 @@ jobs:
             exit 1
           fi
 
+      - name: Install Stellar CLI
+        uses: taiki-e/install-action@stellar-cli
+
+      - name: Verify contract spec snapshot
+        run: bash scripts/check-contract-spec.sh
+
+      - name: Check documentation coverage for exported functions
+        run: node scripts/check-doc-coverage.js
+
       - name: Rustdoc warning gate
         env:
           RUSTDOCFLAGS: "-D warnings"
