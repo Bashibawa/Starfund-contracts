@@ -681,6 +681,32 @@ Rule of thumb: **absence alone is never "confirmed expired".** Only ledger
 evidence upgrades a diagnostic from *unknown archival state* to *confirmed
 expired*.
 
+### On-chain diagnostic view: `classify_investor_claim_key`
+
+Use the read-only contract view `classify_investor_claim_key` to classify an
+investor's claim marker (`DataKey::InvestorClaimed(investor)`) in persistent
+storage:
+
+```rust
+pub fn classify_investor_claim_key(
+    env: Env,
+    investor: Address,
+    archival_confirmed: bool,
+) -> InvestorKeyState
+```
+
+This is a pure read: it requires no authorization and performs no storage
+writes. Pass `archival_confirmed = true` **only** when you have already
+verified archival/expiry from external ledger evidence (see below).
+
+#### Decision table
+
+| `DataKey::InvestorClaimed(investor)` in persistent storage | `archival_confirmed` | Returned `InvestorKeyState` | Meaning & operator action |
+|---|---|---|---|
+| Present (`true`) | `false` or `true` | `InvestorKeyState::AbsentOptional` | Claim marker is present in persistent storage (neither absent nor expired). No restoration needed. |
+| Absent (`false`) | `false` | `InvestorKeyState::UnknownArchival` | Key is absent and archival is unconfirmed (e.g., fresh investor who never claimed, or unverified archival). Do **not** restore; gather ledger evidence first. |
+| Absent (`false`) | `true` | `InvestorKeyState::ConfirmedExpired` | Key is absent **and** caller confirmed archival via ledger evidence. Follow the restoration procedure. |
+
 ### Ledger evidence required before restoration
 
 Restoration guidance applies only when you can produce ledger evidence that the
