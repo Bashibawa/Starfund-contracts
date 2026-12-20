@@ -70,7 +70,7 @@ reducing transaction overhead for primary issuance workflows.
 **Semantics:**
 - Each entry `(investor_address, amount)` is processed sequentially
 - Per-investor `require_auth()` is called for each entry
-- All existing [`fund()`](funding.md) invariants (allowlist, caps, min contribution, overflow guards)
+- All existing [`fund()`](funding-invariants.md) invariants (allowlist, caps, min contribution, overflow guards)
   are enforced per entry
 - One `EscrowFunded` event is emitted per entry
 - If any entry fails its invariants, the call returns an error **without corrupting prior entries**
@@ -186,8 +186,7 @@ their principal:
 1. Admin calls `cancel_funding()` — transitions `status 0 → 4`. Blocked by legal hold.
    **Only status 0 (open) is cancellable**; funded (1), settled (2), withdrawn (3), and
    already-cancelled (4) escrows reject with `CancelFundingNotOpen` (code 141). See
-   `test_cancel_funding_transition_matrix_and_refund_unlock` in
-   [`escrow/src/tests/integration.rs`](../escrow/src/tests/integration.rs) for the full matrix.
+   [`escrow/src/tests/integration_status_guards.rs`](../escrow/src/tests/integration_status_guards.rs) for the status-guard transition tests.
 2. Each investor calls `refund(investor)` — transfers exactly `DataKey::InvestorContribution`
    back to the investor via `external_calls::transfer_funding_token_with_balance_checks`.
 3. `InvestorContribution` is zeroed after transfer (checks-effects-interactions pattern).
@@ -323,6 +322,51 @@ this entrypoint.
 
 This allows the treasury to recover any rounding residue left after all investors
 have been refunded.
+
+---
+
+## Escrow closure (`close_escrow`)
+
+After all balance and dispute obligations have settled, the admin can permanently
+finalize the escrow by calling `close_escrow()`. Unlike `InvoiceEscrow.status`
+transitions (`2`, `3`, `4`), closure is tracked as a one-shot instance storage flag
+(`EscrowClosed`) paired with `CloseMetadata` (readable via `get_closure_metadata()`).
+
+### Preconditions
+
+1. **Admin authorization:** Only the configured `InvoiceEscrow.admin` may call `close_escrow()`.
+2. **Initialized:** Both `DataKey::Escrow` and `DataKey::FundingToken` must exist.
+3. **Not already closed:** `EscrowClosed` must not already be set (one-shot).
+4. **Zero token balance:** The contract's funding-token balance must be `0`.
+5. **No active dispute:** `is_dispute_active()` must be `false`. Active disputes must first be
+   resolved via `close_dispute()` (or `set_dispute_active(false)`), which emits `DisputeClosedEvt`.
+
+### Effects
+
+- Sets the one-shot `EscrowClosed` flag in instance storage.
+- Stores `CloseMetadata { admin, timestamp, sequence }` under `CloseMetadata` (queried via `get_closure_metadata()`).
+- Emits [`CloseFinalizedEvt`](EVENT_SCHEMA.md#closefinalizedevt) with topic `name = close` and `metadata`.
+
+### `CloseError` (500-series)
+
+`CloseError` uses the reserved `500–504` range in Soroban's shared `u32` contract error space:
+
+| Code | Variant | Meaning |
+|------|---------|---------|
+| `500` | `NotAuthorized` | Caller is not the configured admin |
+| `501` | `NotInitialized` | Escrow or funding token is not initialized |
+| `502` | `AlreadyClosed` | Escrow has already been closed |
+| `503` | `ActiveBalance` | Escrow still holds a non-zero funding-token balance |
+| `504` | `ActiveDispute` | Escrow has an active dispute |
+
+### Events
+
+| Event | `name` topic | Trigger |
+|-------|--------------|---------|
+| [`CloseFinalizedEvt`](EVENT_SCHEMA.md#closefinalizedevt) | `close` | `close_escrow()` succeeds |
+| [`DisputeClosedEvt`](EVENT_SCHEMA.md#disputeclosedevt) | `disp_cl` | `close_dispute()` or `set_dispute_active(false)` resolves an active dispute |
+
+See [ADR-008: Escrow Closure Finalization](adr/ADR-008-escrow-closure.md) for the design rationale.
 
 ---
 

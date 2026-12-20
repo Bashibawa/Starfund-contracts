@@ -194,6 +194,5 @@ fn assert_commitment_amount(client: &StarfundEscrowClient<'_>, expected: i128) {
 
 - [`docs/collateral-auth.md`](collateral-auth.md) — authorization rules for mutating entrypoints
 - [`docs/collateral-errors.md`](collateral-errors.md) — typed error codes for collateral operations
-- [`docs/collateral-struct-return.md`](collateral-struct-return.md) — named struct return rationale
 - [`docs/escrow-read-api.md`](escrow-read-api.md) — full read entrypoint inventory
 - [`docs/escrow-sme-collateral.md`](escrow-sme-collateral.md) — collateral functional model

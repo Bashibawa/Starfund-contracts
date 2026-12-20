@@ -52,7 +52,7 @@ version and reconcile against this document, using the
 
 ## Event Catalog
 
-The current contract defines 22 event structs.
+The current contract defines 29 event structs.
 
 | Rust event | `name` symbol | Entrypoint(s) |
 |---|---:|---|
@@ -83,6 +83,8 @@ The current contract defines 22 event structs.
 | `AttestationDigestUnrevoked` | `att_unrev` | `unrevoke_attestation_digest` |
 | `AllowlistEnabledChanged` | `al_ena` | `set_allowlist_active` |
 | `InvestorAllowlistChanged` | `al_set` | `set_investor_allowlisted`, `set_investors_allowlisted` |
+| `CloseFinalizedEvt` | `close` | `close_escrow` |
+| `DisputeClosedEvt` | `disp_cl` | `close_dispute`, `set_dispute_active` |
 
 ## Complete Topic And Data Layout
 
@@ -631,3 +633,37 @@ Data:
 |---|---|
 | `allowed` | `bool` |
 | `timestamp` | `u64` |
+
+### `CloseFinalizedEvt`
+
+Emitted after successful `close_escrow`.
+
+Topics:
+
+| Index | Field | Type | Value |
+|---:|---|---|---|
+| 0 | fixed event topic | `Symbol` | `close_finalized_evt` |
+| 1 | `name` | `Symbol` | `close` |
+
+Data:
+
+| Field | Type |
+|---|---|
+| `metadata` | `CloseMetadata` (`{ admin: Address, timestamp: u64, sequence: u32 }`) |
+
+### `DisputeClosedEvt`
+
+Emitted after successful `close_dispute` or `set_dispute_active(false)`.
+
+Topics:
+
+| Index | Field | Type | Value |
+|---:|---|---|---|
+| 0 | fixed event topic | `Symbol` | `dispute_closed_evt` |
+| 1 | `name` | `Symbol` | `disp_cl` |
+
+Data:
+
+| Field | Type |
+|---|---|
+| `record` | `DisputeRecord` (`{ opened_at: u64, opened_by: Address, state: DisputeState, resolved_at: Option<u64>, resolved_by: Option<Address> }`) |
