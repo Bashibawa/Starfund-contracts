@@ -6502,9 +6502,14 @@ impl StarfundEscrow {
             };
             // Wrong-scope unpause is an explicit error, never a silent no-op.
             if scope != PauseScope::All && scope != effective_scope {
-                fail(&env, EscrowError::PauseScopeMismatch);
+                fail(&env, EscrowError::PauseClearScopeMismatch);
             }
             env.storage().instance().remove(&DataKey::PauseState);
+            // Clear the activation ledger atomically with the typed state and
+            // the legacy `Paused` flag (issue #562): a cleared pause must leave
+            // no stale `PausedAt` timestamp behind so `get_paused_at()` returns
+            // `None` after an explicit clear.
+            env.storage().instance().remove(&DataKey::PausedAt);
             env.storage().instance().set(&DataKey::Paused, &false);
             PausedChanged {
                 name: symbol_short!("paused"),
@@ -6696,7 +6701,12 @@ impl StarfundEscrow {
     }
 
     /// Read the ledger timestamp of the most recent `set_paused(true)` call
-    /// ([`DataKey::PausedAt`]); `None` if the pause has never been activated.
+    /// ([`DataKey::PausedAt`]); `None` while no pause has ever been activated or
+    /// after the active pause has been explicitly cleared by `set_paused(false,
+    /// ..)`. The key is removed atomically with [`DataKey::Paused`] and
+    /// [`DataKey::PauseState`] on every explicit clear (issue #562). Auto-expiry
+    /// performs no storage rewrite, so an expired-but-uncleaned pause still
+    /// reports the timestamp of its activation.
     pub fn get_paused_at(env: Env) -> Option<u64> {
         env.storage().instance().get(&DataKey::PausedAt)
     }
@@ -11334,3 +11344,234 @@ mod callback_diagnostics_tests {
 // registration scaffolding) now live in `escrow/src/fixtures.rs` behind an explicit
 // `cfg(any(test, feature = "testutils"))` boundary so production WASM excludes them.
 // See issue #387.
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Issue #562 — `get_paused_at` coverage
+//
+// Three lifecycle positions: unset (never activated), set (timestamp recorded),
+// and cleared (timestamp removed atomically on explicit unpause). Adjacent
+// failure modes (rate-limit rejection, wrong-scope unpause, unauthorized toggle)
+// must leave the stored timestamp untouched.
+// ─────────────────────────────────────────────────────────────────────────────
+#[cfg(test)]
+mod paused_at_view_tests {
+    use super::*;
+    use soroban_sdk::testutils::{Address as _, Ledger as _};
+    use soroban_sdk::InvokeError;
+
+    const TARGET: i128 = 1_000;
+
+    fn fresh_env() -> Env {
+        let env = Env::default();
+        let mut ledger = env.ledger().get();
+        ledger.timestamp = 0;
+        ledger.sequence_number = 100;
+        env.ledger().set(ledger);
+        env.mock_all_auths();
+        env
+    }
+
+    fn init_client<'a>(env: &'a Env, invoice_id: &str) -> StarfundEscrowClient<'a> {
+        let escrow_id = env.register(StarfundEscrow, ());
+        let client = StarfundEscrowClient::new(env, &escrow_id);
+        let admin = Address::generate(env);
+        let sme = Address::generate(env);
+        let treasury = Address::generate(env);
+        let token = Address::generate(env);
+        client.init(
+            &admin,
+            &String::from_str(env, invoice_id),
+            &sme,
+            &TARGET,
+            &0i64,
+            &0u64,
+            &token,
+            &None,
+            &treasury,
+            &None,
+            &None,
+            &None,
+            &None,
+            &None,
+            &None,
+            &None,
+            &None,
+            &None,
+            &None,
+        );
+        client
+    }
+
+    fn set_ts(env: &Env, ts: u64) {
+        let mut l = env.ledger().get();
+        l.timestamp = ts;
+        env.ledger().set(l);
+    }
+
+    fn assert_error<T, E: core::fmt::Debug>(result: Result<T, E>, expected: EscrowError) {
+        let debug = match result {
+            Ok(_) => panic!("expected {:?}, got Ok", expected),
+            Err(e) => format!("{:?}", e),
+        };
+        let start = debug
+            .find("Contract(")
+            .map(|i| i + 9)
+            .unwrap_or_else(|| panic!("non-contract error: {}", debug));
+        let end = debug[start..].find(')').unwrap();
+        let code: u32 = debug[start..start + end]
+            .trim()
+            .parse()
+            .unwrap_or_else(|_| panic!("bad code: {}", debug));
+        let actual = EscrowError::try_from(InvokeError::Contract(code))
+            .unwrap_or_else(|_| panic!("unknown code {}", code));
+        assert_eq!(actual, expected);
+    }
+
+    // ── Unset ─────────────────────────────────────────────────────────────────
+
+    #[test]
+    fn paused_at_is_none_before_init() {
+        let env = fresh_env();
+        let id = env.register(StarfundEscrow, ());
+        let client = StarfundEscrowClient::new(&env, &id);
+        // Pure storage read: must succeed even without init.
+        assert_eq!(client.get_paused_at(), None);
+    }
+
+    #[test]
+    fn paused_at_is_none_after_init() {
+        let env = fresh_env();
+        let client = init_client(&env, "PA562A");
+        assert!(!client.is_paused());
+        assert_eq!(client.get_paused_at(), None);
+    }
+
+    // ── Set ───────────────────────────────────────────────────────────────────
+
+    #[test]
+    fn paused_at_records_activation_timestamp() {
+        let env = fresh_env();
+        let client = init_client(&env, "PA562B");
+        set_ts(&env, 1_000);
+        client.set_paused(&true, &PauseScope::All, &PauseReason::Incident);
+        assert!(client.is_paused());
+        assert_eq!(client.get_paused_at(), Some(1_000u64));
+        assert_eq!(client.get_pause_state().unwrap().activated_at, 1_000u64);
+    }
+
+    #[test]
+    fn paused_at_refreshes_on_reactivation() {
+        let env = fresh_env();
+        let client = init_client(&env, "PA562C");
+        set_ts(&env, 1_000);
+        client.set_paused(&true, &PauseScope::All, &PauseReason::Incident);
+        assert_eq!(client.get_paused_at(), Some(1_000u64));
+        set_ts(&env, 2_000);
+        client.set_paused(&true, &PauseScope::All, &PauseReason::Incident);
+        assert_eq!(client.get_paused_at(), Some(2_000u64));
+    }
+
+    // ── Cleared ───────────────────────────────────────────────────────────────
+
+    #[test]
+    fn paused_at_is_none_after_global_unpause() {
+        let env = fresh_env();
+        let client = init_client(&env, "PA562D");
+        set_ts(&env, 1_000);
+        client.set_paused(&true, &PauseScope::All, &PauseReason::Incident);
+        assert_eq!(client.get_paused_at(), Some(1_000u64));
+        client.set_paused(&false, &PauseScope::All, &PauseReason::Incident);
+        assert!(!client.is_paused());
+        assert_eq!(client.get_pause_state(), None);
+        assert_eq!(client.get_paused_at(), None);
+    }
+
+    #[test]
+    fn paused_at_is_none_after_scoped_unpause() {
+        let env = fresh_env();
+        let client = init_client(&env, "PA562E");
+        set_ts(&env, 1_000);
+        client.set_paused(&true, &PauseScope::Funding, &PauseReason::Security);
+        assert_eq!(client.get_paused_at(), Some(1_000u64));
+        client.set_paused(&false, &PauseScope::All, &PauseReason::Security);
+        assert_eq!(client.get_paused_at(), None);
+        set_ts(&env, 2_000);
+        client.set_paused(&true, &PauseScope::Withdrawal, &PauseReason::Maintenance);
+        assert_eq!(client.get_paused_at(), Some(2_000u64));
+        client.set_paused(&false, &PauseScope::Withdrawal, &PauseReason::Maintenance);
+        assert_eq!(client.get_paused_at(), None);
+    }
+
+    #[test]
+    fn paused_at_stays_none_on_noop_unpause() {
+        let env = fresh_env();
+        let client = init_client(&env, "PA562F");
+        client.set_paused(&false, &PauseScope::All, &PauseReason::Incident);
+        assert!(!client.is_paused());
+        assert_eq!(client.get_paused_at(), None);
+    }
+
+    // ── Auto-expiry ───────────────────────────────────────────────────────────
+
+    #[test]
+    fn paused_at_survives_auto_expiry() {
+        let env = fresh_env();
+        let client = init_client(&env, "PA562G");
+        client.set_pause_max_duration(&MIN_PAUSE_MAX_DURATION_SECS);
+        set_ts(&env, 1_000);
+        client.set_paused(&true, &PauseScope::All, &PauseReason::Incident);
+        assert_eq!(client.get_paused_at(), Some(1_000u64));
+        // Advance past max duration; auto-expiry is a pure read, no storage write.
+        set_ts(&env, 1_000 + MIN_PAUSE_MAX_DURATION_SECS);
+        assert!(!client.is_paused());
+        assert_eq!(client.get_pause_state(), None);
+        assert_eq!(client.get_paused_at(), Some(1_000u64));
+    }
+
+    // ── Failure modes ─────────────────────────────────────────────────────────
+
+    #[test]
+    fn paused_at_unchanged_on_rate_limit_rejection() {
+        let env = fresh_env();
+        let client = init_client(&env, "PA562H");
+        client.set_pause_rate_limit(&MIN_PAUSE_TOGGLE_LIMIT, &MIN_PAUSE_TOGGLE_WINDOW_SECS);
+        set_ts(&env, 1_000);
+        client.set_paused(&true, &PauseScope::All, &PauseReason::Incident);
+        assert_eq!(client.get_paused_at(), Some(1_000u64));
+        assert_error(
+            client.try_set_paused(&false, &PauseScope::All, &PauseReason::Incident),
+            EscrowError::PauseToggleRateLimitExceeded,
+        );
+        assert!(client.is_paused());
+        assert_eq!(client.get_paused_at(), Some(1_000u64));
+    }
+
+    #[test]
+    fn paused_at_unchanged_on_wrong_scope_rejection() {
+        let env = fresh_env();
+        let client = init_client(&env, "PA562I");
+        set_ts(&env, 1_000);
+        client.set_paused(&true, &PauseScope::Funding, &PauseReason::Incident);
+        assert_eq!(client.get_paused_at(), Some(1_000u64));
+        assert_error(
+            client.try_set_paused(&false, &PauseScope::Settlement, &PauseReason::Incident),
+            EscrowError::PauseClearScopeMismatch,
+        );
+        assert!(client.is_paused());
+        assert_eq!(client.get_paused_at(), Some(1_000u64));
+    }
+
+    #[test]
+    fn paused_at_stays_none_on_unauthorized_toggle() {
+        let env = fresh_env();
+        let client = init_client(&env, "PA562J");
+        assert_eq!(client.get_paused_at(), None);
+        env.mock_auths(&[]);
+        assert!(client
+            .try_set_paused(&true, &PauseScope::All, &PauseReason::Incident)
+            .is_err());
+        env.mock_all_auths();
+        assert!(!client.is_paused());
+        assert_eq!(client.get_paused_at(), None);
+    }
+}
