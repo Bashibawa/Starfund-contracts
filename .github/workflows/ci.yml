@@ -112,3 +112,9 @@ jobs:
 
       - name: Validate docs/openapi.yaml
         run: npm test
+
+      - name: Check Markdown links
+        working-directory: .
+        run: |
+          node scripts/check-markdown-links.js
+          node --test scripts/check-markdown-links.test.js
