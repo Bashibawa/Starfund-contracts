@@ -953,6 +953,10 @@ pub enum EscrowError {
     PausedBlocksWithdrawal = 212,
     /// [`StarfundEscrow::claim_investor_payout`] blocked while operational pause is active.
     PausedBlocksInvestorClaims = 213,
+    /// [`StarfundEscrow::unfund`] blocked while operational pause is active on the funding scope.
+    PausedBlocksUnfund = 219,
+    /// [`StarfundEscrow::set_paused`] attempted to clear a pause with a non-matching scope.
+    PauseClearScopeMismatch = 214,
 
     /// [`StarfundEscrow::init`] rejected `protocol_fee_bps` outside `0..=10_000`.
     ProtocolFeeBpsOutOfRange = 215,
@@ -9717,6 +9721,7 @@ impl StarfundEscrow {
     ///
     /// # Errors
     /// - [`EscrowError::UnfundEscrowNotOpen`] if `status != 0`.
+    /// - [`EscrowError::PausedBlocksUnfund`] if the operational pause blocks the funding scope.
     /// - [`EscrowError::UnfundLegalHoldActive`] if a compliance hold is currently active.
     /// - [`EscrowError::UnfundAmountNotPositive`] if `amount <= 0`.
     /// - [`EscrowError::OverWithdrawal`] if `amount` exceeds the investor's contribution.
@@ -9726,6 +9731,7 @@ impl StarfundEscrow {
     /// # Events
     /// Emits [`EscrowUnfunded`] on success.
     pub fn unfund(env: Env, investor: Address, amount: i128) -> InvoiceEscrow {
+        guard_not_paused(&env, EscrowError::PausedBlocksUnfund, PauseEntry::Funding);
         ensure(&env, amount > 0, EscrowError::UnfundAmountNotPositive);
 
         // 1. Status guard (read-only; checked before auth to fail fast).
