@@ -4597,6 +4597,13 @@ impl StarfundEscrow {
     /// Emits typed [`EscrowError`] codes when the escrow is uninitialized or the primary digest has
     /// already been bound.
     pub fn bind_primary_attestation_hash(env: Env, digest: BytesN<32>) {
+        guard_not_legal_hold(&env, EscrowError::LegalHoldBlocksAttestations);
+        guard_not_paused(
+            &env,
+            EscrowError::PausedBlocksAttestations,
+            PauseEntry::Admin,
+        );
+
         let escrow = Self::load_escrow_require_admin(&env);
         ensure(
             &env,
