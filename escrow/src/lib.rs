@@ -511,6 +511,20 @@ pub const DEFAULT_ADMIN_PROPOSAL_VALIDITY_SECS: u64 = 604_800; // 7 days
 /// rejects the stale proposal with [`EscrowError::PayerProposalExpired`].
 pub const DEFAULT_PAYER_PROPOSAL_VALIDITY_SECS: u64 = 259_200; // 3 days
 
+/// Maximum validity window allowed for [`StarfundEscrow::propose_payer_recovery`].
+///
+/// A custom `validity_window_secs` exceeding this cap is rejected with
+/// [`EscrowError::PayerProposalValidityTooLong`]. Without a ceiling, a forgotten proposal
+/// could remain acceptable indefinitely.
+pub const MAX_PAYER_PROPOSAL_VALIDITY_SECS: u64 = 2_592_000; // 30 days
+
+/// Minimum validity window allowed for [`StarfundEscrow::propose_payer_recovery`].
+///
+/// A custom `validity_window_secs` below this floor is rejected with
+/// [`EscrowError::PayerProposalValidityTooShort`]. The 1-hour floor prevents proposals
+/// that expire before the pending payer can realistically act.
+pub const MIN_PAYER_PROPOSAL_VALIDITY_SECS: u64 = 3_600; // 1 hour
+
 /// Minimum instance storage TTL extension horizon for time-sensitive escrow entries.
 ///
 /// Stellar ledgers close at roughly 5 seconds each, so the previous "1 second/ledger" estimate
@@ -1088,6 +1102,12 @@ pub enum EscrowError {
     PayerRecoveryNotOpen = 264,
     /// [`StarfundEscrow::propose_payer_recovery`] nominated the current payer address.
     NewPayerSameAsCurrent = 265,
+    /// [`StarfundEscrow::propose_payer_recovery`] was given a `validity_window_secs` below
+    /// [`MIN_PAYER_PROPOSAL_VALIDITY_SECS`].
+    PayerProposalValidityTooShort = 305,
+    /// [`StarfundEscrow::propose_payer_recovery`] was given a `validity_window_secs` above
+    /// [`MAX_PAYER_PROPOSAL_VALIDITY_SECS`].
+    PayerProposalValidityTooLong = 306,
     /// [`StarfundEscrow::withdraw`] called when remaining funded amount is zero.
     NothingToWithdraw = 266,
     /// [`StarfundEscrow::cancel_funding`] called while a dispute remains active.
@@ -9577,6 +9597,7 @@ impl StarfundEscrow {
     /// - `new_payer`: the proposed successor payer address.
     /// - `validity_window_secs`: optional override for the proposal expiry window (seconds from now).
     ///   If `None`, defaults to [`DEFAULT_PAYER_PROPOSAL_VALIDITY_SECS`] (3 days).
+    ///   Must lie within [`MIN_PAYER_PROPOSAL_VALIDITY_SECS`]..=[`MAX_PAYER_PROPOSAL_VALIDITY_SECS`].
     ///
     /// # Constraints
     /// - Status must be 0 (open) or 1 (funded). Payer recovery is not allowed after settlement/withdrawal.
@@ -9587,6 +9608,8 @@ impl StarfundEscrow {
     /// # Errors
     /// - [`EscrowError::PayerRecoveryNotOpen`] if status is not 0 or 1.
     /// - [`EscrowError::NewPayerSameAsCurrent`] if `new_payer == current payer`.
+    /// - [`EscrowError::PayerProposalValidityTooShort`] if the window is below the 1-hour floor.
+    /// - [`EscrowError::PayerProposalValidityTooLong`] if the window exceeds the 30-day ceiling.
     /// - [`EscrowError::AdminNonceMismatch`] if `expected_nonce` does not match the stored admin nonce.
     ///
     /// # Events
@@ -9616,6 +9639,16 @@ impl StarfundEscrow {
         );
 
         let window = validity_window_secs.unwrap_or(DEFAULT_PAYER_PROPOSAL_VALIDITY_SECS);
+        ensure(
+            &env,
+            window >= MIN_PAYER_PROPOSAL_VALIDITY_SECS,
+            EscrowError::PayerProposalValidityTooShort,
+        );
+        ensure(
+            &env,
+            window <= MAX_PAYER_PROPOSAL_VALIDITY_SECS,
+            EscrowError::PayerProposalValidityTooLong,
+        );
         let expiry = env.ledger().timestamp().saturating_add(window);
 
         env.storage()
