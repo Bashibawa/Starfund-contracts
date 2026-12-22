@@ -468,3 +468,6 @@ MIT
 
 <!-- handsoff-issue-283 -->
 - #283: [Wave 10 #180] get_storage_limit Does Not Validate Key Presence Against Current Schema Version
+
+<!-- handsoff-issue-596 -->
+- #596: Add expected_nonce to RotatePayerRequest in the OpenAPI document
