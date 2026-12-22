@@ -3643,6 +3643,24 @@ impl StarfundEscrow {
             EscrowError::EscrowAlreadyInitialized,
         );
 
+        if let Some(decimals) = token_decimals {
+            ensure(
+                &env,
+                decimals <= 18,
+                EscrowError::FundingTokenDecimalsOutOfRange,
+            );
+        }
+        let contract_address = env.current_contract_address();
+        ensure(
+            &env,
+            funding_token != contract_address
+                && sme_address != contract_address
+                && treasury != contract_address
+                && admin != contract_address
+                && registry.as_ref() != Some(&contract_address),
+            EscrowError::InitAddressIsContract,
+        );
+
         Self::validate_yield_tiers_table(&env, &yield_tiers, yield_bps);
 
         let max_horizon = maturity_max_horizon.unwrap_or(DEFAULT_MATURITY_MAX_HORIZON_SECS);
