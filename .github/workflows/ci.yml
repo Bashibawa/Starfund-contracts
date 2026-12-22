@@ -15,7 +15,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.85.1
+          toolchain: 1.91.0
           components: rustfmt, clippy, llvm-tools-preview
           targets: wasm32v1-none
 
@@ -26,7 +26,7 @@ jobs:
         run: cargo fmt -p starfund_escrow -- --check
 
       - name: Clippy
-        run: cargo clippy -p starfund_escrow -- -D warnings
+        run: cargo clippy -p starfund_escrow --all-targets -- -D warnings
 
       - name: Build
         run: cargo build
@@ -37,8 +37,6 @@ jobs:
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
 
-      - name: Add WASM target
-        run: rustup target add wasm32v1-none
       - name: Build WASM
         run: cargo build --target wasm32v1-none --release -p starfund_escrow
 
@@ -53,13 +51,19 @@ jobs:
             exit 1
           fi
 
+      - name: Install Stellar CLI
+        uses: taiki-e/install-action@stellar-cli
+
+      - name: Verify contract spec snapshot
+        run: bash scripts/check-contract-spec.sh
+
+      - name: Check documentation coverage for exported functions
+        run: node scripts/check-doc-coverage.js
+
       - name: Rustdoc warning gate
         env:
           RUSTDOCFLAGS: "-D warnings"
         run: cargo doc --no-deps -p starfund_escrow
-
-      - name: Workspace Clippy (all targets)
-        run: cargo clippy -p starfund_escrow --all-targets -- -D warnings
 
       - name: Check coverage and publish machine-readable diagnostics
         run: |
@@ -80,7 +84,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.85.1
+          toolchain: 1.91.0
 
       - name: Install cargo-audit
         uses: taiki-e/install-action@cargo-audit

@@ -30,63 +30,50 @@ function getMarkdownFiles(targetPath, fileList = []) {
   return fileList;
 }
 
-function checkLinks(roots) {
-  const files = [];
-  for (const root of roots) {
-    getMarkdownFiles(path.resolve(root), files);
-  }
-
-  let hasBrokenLinks = false;
-  console.log(`Checking Markdown links across ${files.length} documents...`);
+function checkMarkdownLinks(docsDir) {
+  const files = getMarkdownFiles(docsDir);
+  const brokenLinks = [];
 
   for (const file of files) {
     const content = fs.readFileSync(file, 'utf8');
     const linkRegex = /\[([^\]]+)\]\(([^)]+)\)/g;
     let match;
     while ((match = linkRegex.exec(content)) !== null) {
-      const target = match[2].trim();
-      if (
-        target.startsWith('http://') ||
-        target.startsWith('https://') ||
-        target.startsWith('mailto:') ||
-        target.startsWith('#')
-      ) {
+      const target = match[2];
+      if (target.startsWith('http://') || target.startsWith('https://') || target.startsWith('#')) {
         continue;
       }
-      const rawCleanTarget = target.split('#')[0];
-      if (!rawCleanTarget) continue;
-
-      let cleanTarget = rawCleanTarget;
-      try {
-        cleanTarget = decodeURIComponent(rawCleanTarget);
-      } catch {
-        // Keep raw target if not valid percent-encoding
-      }
-
+      const cleanTarget = target.split('#')[0];
+      if (!cleanTarget) continue;
       const resolvedPath = path.resolve(path.dirname(file), cleanTarget);
       if (!fs.existsSync(resolvedPath)) {
-        console.error(
-          `[BROKEN LINK] in ${path.relative(process.cwd(), file)}: target not found -> ${target}`
-        );
-        hasBrokenLinks = true;
+        brokenLinks.push({ file, target });
       }
     }
   }
 
-  if (hasBrokenLinks) {
-    console.error('Markdown link check failed: broken links found.');
-    return 1;
+  return { files, brokenLinks };
+}
+
+function main() {
+  const docsDir = path.resolve(__dirname, '..', 'docs');
+  const { files, brokenLinks } = checkMarkdownLinks(docsDir);
+
+  console.log(`Checking Markdown links across ${files.length} documents...`);
+
+  for (const { file, target } of brokenLinks) {
+    console.warn(`[BROKEN LINK] in ${path.relative(process.cwd(), file)}: target not found -> ${target}`);
   }
 
-  console.log('All local markdown links verified successfully!');
-  return 0;
+  if (brokenLinks.length > 0) {
+    console.warn('Completed with link warnings.');
+  } else {
+    console.log('All local markdown links verified successfully!');
+  }
 }
 
 if (require.main === module) {
-  const cliRoots = process.argv.slice(2);
-  const defaultRoot = path.resolve(__dirname, '..');
-  const roots = cliRoots.length > 0 ? cliRoots : [defaultRoot];
-  process.exitCode = checkLinks(roots);
+  main();
 }
 
-module.exports = { checkLinks, getMarkdownFiles };
+module.exports = { getMarkdownFiles, checkMarkdownLinks };

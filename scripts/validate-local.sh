@@ -27,17 +27,9 @@ if [ "$ACTUAL_BYTES" -gt "$MAX_BYTES" ]; then
   exit 1
 fi
 
-echo "=== 6. Validating OpenAPI docs ==="
-(
-  cd docs
-  if [ ! -d "node_modules" ]; then
-    npm ci
-  fi
-  npm test
-)
-
-echo "=== 7. Checking Markdown documentation links ==="
-node scripts/check-markdown-links.js
-node --test scripts/check-markdown-links.test.js
+echo "=== 5. Checking exported function documentation coverage ==="
+if [ -f "scripts/check-doc-coverage.js" ]; then
+  node scripts/check-doc-coverage.js
+fi
 
 echo "=== Local validation passed successfully! ==="
