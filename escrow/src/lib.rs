@@ -6207,8 +6207,15 @@ impl StarfundEscrow {
     ///   already reached within the current window.
     /// - [`EscrowError::PauseScopeMismatch`] if `active == false` and `scope`(Γëá `All`) does not
     ///   match the currently active pause's scope.
-    pub fn set_paused(env: Env, active: bool, scope: PauseScope, reason: PauseReason) {
+    pub fn set_paused(
+        env: Env,
+        active: bool,
+        scope: PauseScope,
+        reason: PauseReason,
+        expected_nonce: u32,
+    ) {
         let escrow = Self::load_escrow_require_admin(&env);
+        Self::consume_admin_nonce(&env, expected_nonce);
 
         let toggle_limit: u32 = env
             .storage()
@@ -6338,8 +6345,9 @@ impl StarfundEscrow {
     ///
     /// # Events
     /// Emits [`PauseMaxDurationUpdated`] with the old and new values.
-    pub fn set_pause_max_duration(env: Env, new_duration_secs: u64) -> u64 {
+    pub fn set_pause_max_duration(env: Env, new_duration_secs: u64, expected_nonce: u32) -> u64 {
         let escrow = Self::load_escrow_require_admin(&env);
+        Self::consume_admin_nonce(&env, expected_nonce);
 
         if new_duration_secs != 0 {
             ensure(
@@ -6402,8 +6410,14 @@ impl StarfundEscrow {
     ///
     /// # Events
     /// Emits [`PauseRateLimitUpdated`] with the old and new limit/window.
-    pub fn set_pause_rate_limit(env: Env, max_toggles: u32, window_secs: u64) -> (u32, u64) {
+    pub fn set_pause_rate_limit(
+        env: Env,
+        max_toggles: u32,
+        window_secs: u64,
+        expected_nonce: u32,
+    ) -> (u32, u64) {
         let escrow = Self::load_escrow_require_admin(&env);
+        Self::consume_admin_nonce(&env, expected_nonce);
 
         if max_toggles == 0 || window_secs == 0 {
             ensure(
