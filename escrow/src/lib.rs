@@ -2006,33 +2006,6 @@ pub struct FundingCloseSnapshot {
     pub closed_at_ledger_sequence: u32,
 }
 
-/// Admin-configurable funding parameters that may be updated atomically after init.
-///
-/// Each field is optional ΓÇö a `None` field leaves the current value unchanged.
-/// All `Some` fields are validated against the same bounds enforced by the individual
-/// parameter setters before any storage write occurs.
-///
-/// Derive rationale:
-/// - `Clone`: required by event emission (event struct is consumed by `.publish`).
-/// - `Debug`: improves failure diagnostics in tests.
-/// - `PartialEq`: allows deterministic assertion of stored/read values.
-#[contracttype]
-#[derive(Clone, Debug, PartialEq)]
-pub struct FundingParameters {
-    /// Minimum per-call contribution floor. When `Some`, must be positive and strictly
-    /// lower than the current floor (same rule as [`StarfundEscrow::lower_min_contribution_floor`]).
-    pub min_contribution_floor: Option<i128>,
-    /// Maximum distinct investor addresses. When `Some`, a cap must already exist and
-    /// the new value must be strictly higher (same rule as [`StarfundEscrow::raise_max_unique_investors`]).
-    pub max_unique_investors_cap: Option<u32>,
-    /// Maximum principal per investor address. When `Some`, a cap must already exist and
-    /// the new value must be strictly higher (same rule as [`StarfundEscrow::raise_max_per_investor`]).
-    pub max_per_investor_cap: Option<i128>,
-    /// Optional funding deadline. When `Some`, a deadline must already exist, must not
-    /// have passed, must be strictly later, and must be before maturity if set
-    /// (same rule as [`StarfundEscrow::extend_funding_deadline`]).
-    pub funding_deadline: Option<u64>,
-}
 
 /// Custom option-like enum to represent the captured funding close snapshot.
 /// Models standard option semantics as a contracttype to avoid standard library
@@ -10143,6 +10116,50 @@ pub struct AllowlistedInvestorsPage {
 mod tests;
 
 #[cfg(test)]
+mod config_consistency_tests {
+    use super::*;
+
+    fn with_contract<R>(env: &Env, f: impl FnOnce() -> R) -> R {
+        let contract_id = env.register(StarfundEscrow, ());
+        env.as_contract(&contract_id, f)
+    }
+
+    #[test]
+    fn config_consistency_rejects_floor_above_cap() {
+        let env = Env::default();
+        with_contract(&env, || {
+            // floor 30 > cap 20 must be rejected before any mutation.
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                StarfundEscrow::validate_config_consistency(&env, 100, 30, 20);
+            }));
+            assert!(result.is_err());
+        });
+    }
+
+    #[test]
+    fn config_consistency_accepts_boundary_equality() {
+        let env = Env::default();
+        with_contract(&env, || {
+            // floor == cap is the approved boundary.
+            StarfundEscrow::validate_config_consistency(&env, 100, 20, 20);
+            // floor below cap is valid.
+            StarfundEscrow::validate_config_consistency(&env, 100, 10, 20);
+        });
+    }
+
+    #[test]
+    fn config_consistency_rejects_floor_at_or_above_target() {
+        let env = Env::default();
+        with_contract(&env, || {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                StarfundEscrow::validate_config_consistency(&env, 100, 100, 200);
+            }));
+            assert!(result.is_err());
+        });
+    }
+}
+
+#[cfg(test)]
 mod init_reentry_guard_tests {
     use super::*;
     use soroban_sdk::testutils::Address as _;
@@ -10152,6 +10169,7 @@ mod init_reentry_guard_tests {
             invoice_id: symbol_short!("inv"),
             admin: Address::generate(env),
             sme_address: Address::generate(env),
+            payer: Address::generate(env),
             amount: 1_000,
             funding_target: 1_000,
             funded_amount: 0,

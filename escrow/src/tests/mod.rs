@@ -30,6 +30,11 @@ pub use test_utils::{
 // broader regression tree is stale relative to the current contract API and
 // is kept out of the default test build until each module's compatibility
 // layer is refreshed (see the per-module notes below).
+mod dispute_release;
+mod allowlist_compaction_tests;
+mod claim_rollback_tests;
+mod token_balance_tests;
+mod yield_tiers_page_tests;
 
 // Claim-rollback coverage for `claim_investor_payout` (active).
 mod claim_rollback_tests;
