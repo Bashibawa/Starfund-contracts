@@ -1190,3 +1190,199 @@ Integrators **must not** assume that `get_active_fee_schedule()` returns the fee
 3. **For per-investor payouts:** Use `compute_investor_payout(investor)`, which applies the investor's locked-in yield and the current `DataKey::ProtocolFeeBps`, **not** any dynamic schedule.
 
 The separation prevents accidental payout miscalculations if an integration layer assumes dynamic fee governance when the on-chain system uses the single `DataKey::ProtocolFeeBps` value (init-set, optionally admin-updated pre-funding) instead.
+
+---
+
+## Additional Read & Diagnostic Views
+
+### `get_closure_metadata`
+
+**Signature:** `pub fn get_closure_metadata(env: Env) -> Option<CloseMetadata>`
+
+Returns the close metadata if the escrow has been closed.
+
+### `paginate_window`
+
+**Signature:** `pub fn paginate_window(start: u32, limit: u32, ceiling: u32, len: u32) -> Option<(u32, u32)>`
+
+Shared paginated-window helper used by the read views for investors and attestation logs.
+
+### `get_pause_state`
+
+**Signature:** `pub fn get_pause_state(env: Env) -> Option<PauseState>`
+
+Read the typed, scoped pause state ΓÇö which flows are blocked and why.
+
+### `get_admin_nonce`
+
+**Signature:** `pub fn get_admin_nonce(env: Env) -> u32`
+
+Returns the current expected admin nonce for replay protection.
+
+### `is_dispute_active`
+
+**Signature:** `pub fn is_dispute_active(env: Env) -> bool`
+
+Returns whether an active dispute is currently freeze-blocking release paths.
+
+### `get_dispute_record`
+
+**Signature:** `pub fn get_dispute_record(env: Env) -> Option<DisputeRecord>`
+
+Returns the persisted dispute record, if any has ever been opened.
+
+### `get_attestation_digest_at`
+
+**Signature:** `pub fn get_attestation_digest_at(env: Env, index: u32) -> Option<AttestationDigestInfo>`
+
+Returns the digest and revocation flag at `index`.
+
+### `get_funding_records`
+
+**Signature:** `pub fn get_funding_records(env: Env, start: u32, limit: u32) -> Vec<FundingRecord>`
+
+Enumerate all funding records (investor address + contribution amount) with pagination.
+
+### `get_funding_records_page`
+
+**Signature:** `pub fn get_funding_records_page(env: Env, start: u32, limit: u32) -> FundingRecordsPage`
+
+Companion page view to [`StarfundEscrow::get_funding_records`] that makes the
+
+### `get_settled_at`
+
+**Signature:** `pub fn get_settled_at(env: Env) -> Option<u64>`
+
+Returns the ledger timestamp (seconds since Unix epoch) at which [`StarfundEscrow::settle`]
+
+### `get_partial_settled_at`
+
+**Signature:** `pub fn get_partial_settled_at(env: Env) -> Option<u64>`
+
+Returns the ledger timestamp at which `partial_settle` closed funding, or [`None`]
+
+### `get_investor_commitment_lock_secs`
+
+**Signature:** `pub fn get_investor_commitment_lock_secs(env: Env, investor: Address) -> u64`
+
+Original lock duration in seconds recorded on the investor's first deposit.
+
+### `get_sme_collateral_commitments`
+
+**Signature:** `pub fn get_sme_collateral_commitments(env: Env) -> Vec<SmeCollateralCommitment>`
+
+Retrieve the commitments recorded by the most recent collateral write.
+
+### `get_revoked_attestation_digests`
+
+**Signature:** `pub fn get_revoked_attestation_digests( env: Env, start: u32, limit: u32, ) -> Vec<AttestationDigestInfo>`
+
+Return revoked attestation entries from `start`, bounded by `limit`.
+
+### `get_attestation_digests`
+
+**Signature:** `pub fn get_attestation_digests(env: Env, start: u32, limit: u32) -> Vec<AttestationDigestInfo>`
+
+Returns a paginated slice of all attestation append-log entries, including
+
+### `is_settleable`
+
+**Signature:** `pub fn is_settleable(env: Env) -> bool`
+
+Returns `true` when [`StarfundEscrow::settle`] would succeed for the current ledger state.
+
+### `get_settlement_readiness`
+
+**Signature:** `pub fn get_settlement_readiness(env: Env) -> SettlementReadiness`
+
+Bundle the settleable flag, legal-hold state, maturity-reached state, and a single derived
+
+### `get_settlement_config`
+
+**Signature:** `pub fn get_settlement_config(env: Env) -> SettlementConfig`
+
+Read-only snapshot of all settlement-relevant configuration.
+
+### `get_pause_max_duration`
+
+**Signature:** `pub fn get_pause_max_duration(env: Env) -> u64`
+
+Read the configured pause auto-expiry duration ([`DataKey::PauseMaxDurationSecs`]);
+
+### `get_pause_rate_limit`
+
+**Signature:** `pub fn get_pause_rate_limit(env: Env) -> (u32, u64)`
+
+Read the configured pause-toggle rate limit as `(max_toggles, window_secs)`; `(0, 0)`
+
+### `get_paused_at`
+
+**Signature:** `pub fn get_paused_at(env: Env) -> Option<u64>`
+
+Read the ledger timestamp of the most recent `set_paused(true)` call
+
+### `get_allowlisted_investors`
+
+**Signature:** `pub fn get_allowlisted_investors(env: Env, start: u32, limit: u32) -> Vec<Address>`
+
+Returns a paginated list of allowlisted investor addresses.
+
+### `get_allowlisted_investors_count`
+
+**Signature:** `pub fn get_allowlisted_investors_count(env: Env) -> u32`
+
+Returns the total number of currently-allowlisted addresses.
+
+### `get_allowlist_limit`
+
+**Signature:** `pub fn get_allowlist_limit(env: Env) -> u32`
+
+Contract entrypoint.
+
+### `get_allowlist_metadata`
+
+**Signature:** `pub fn get_allowlist_metadata(env: Env) -> AllowlistMetadata`
+
+Contract entrypoint.
+
+### `get_maturity_max_horizon`
+
+**Signature:** `pub fn get_maturity_max_horizon(env: Env) -> u64`
+
+Update the configured maximum maturity horizon for this escrow instance.
+
+### `get_storage_limit`
+
+**Signature:** `pub fn get_storage_limit(env: Env) -> u32`
+
+Return the admin-configured storage TTL extension horizon in ledgers.
+
+### `get_released_amount`
+
+**Signature:** `pub fn get_released_amount(env: Env) -> i128`
+
+Total principal cumulatively released to the SME.
+
+### `get_callback`
+
+**Signature:** `pub fn get_callback(env: Env, nonce: u64) -> Option<CallbackContext>`
+
+Read-only view returning the registered callback context for a given invocation `nonce`.
+
+### `classify_investor_claim_key`
+
+**Signature:** `pub fn classify_investor_claim_key( env: Env, investor: Address, archival_confirmed: bool, ) -> InvestorKeyState`
+
+Diagnostic classification of an investor's claim marker
+
+### `get_callback_nonce`
+
+**Signature:** `pub fn get_callback_nonce(env: Env) -> u64`
+
+Read-only view returning the current callback invocation nonce counter.
+
+### `is_callback_consumed`
+
+**Signature:** `pub fn is_callback_consumed(env: Env, nonce: u64) -> bool`
+
+Read-only view returning whether the callback for `nonce` has been consumed.

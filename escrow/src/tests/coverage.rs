@@ -332,6 +332,286 @@ fn escrow_error_discriminants_are_unique() {
 }
 
 #[test]
+fn escrow_error_discriminants_unique_and_stable() {
+    const TABLE: &[(EscrowError, &str, u32)] = &[
+        (EscrowError::AmountMustBePositive, "AmountMustBePositive", 1),
+        (EscrowError::YieldBpsOutOfRange, "YieldBpsOutOfRange", 2),
+        (EscrowError::EscrowAlreadyInitialized, "EscrowAlreadyInitialized", 3),
+        (EscrowError::AmountExceedsMax, "AmountExceedsMax", 14),
+        (EscrowError::InvoiceIdInvalidLength, "InvoiceIdInvalidLength", 4),
+        (EscrowError::InvoiceIdInvalidCharset, "InvoiceIdInvalidCharset", 5),
+        (EscrowError::MinContributionNotPositive, "MinContributionNotPositive", 6),
+        (EscrowError::MinContributionExceedsAmount, "MinContributionExceedsAmount", 7),
+        (EscrowError::MaxUniqueInvestorsNotPositive, "MaxUniqueInvestorsNotPositive", 8),
+        (EscrowError::MaxUniqueInvestorsExceedsSupported, "MaxUniqueInvestorsExceedsSupported", 285),
+        (EscrowError::MaxPerInvestorNotPositive, "MaxPerInvestorNotPositive", 9),
+        (EscrowError::TierYieldOutOfRange, "TierYieldOutOfRange", 10),
+        (EscrowError::TierYieldBelowBase, "TierYieldBelowBase", 11),
+        (EscrowError::TierLockNotIncreasing, "TierLockNotIncreasing", 12),
+        (EscrowError::TierYieldNotNonDecreasing, "TierYieldNotNonDecreasing", 13),
+        (EscrowError::EscrowNotInitialized, "EscrowNotInitialized", 20),
+        (EscrowError::FundingTokenNotSet, "FundingTokenNotSet", 21),
+        (EscrowError::TreasuryNotSet, "TreasuryNotSet", 22),
+        (EscrowError::MaxPerInvestorCapNotConfigured, "MaxPerInvestorCapNotConfigured", 24),
+        (EscrowError::MaxPerInvestorCapNotRaised, "MaxPerInvestorCapNotRaised", 25),
+        (EscrowError::MaxPerInvestorCapNotPositive, "MaxPerInvestorCapNotPositive", 26),
+        (EscrowError::MaxPerInvestorCapNotLowered, "MaxPerInvestorCapNotLowered", 27),
+        (EscrowError::PerInvestorCapLowerNotOpen, "PerInvestorCapLowerNotOpen", 28),
+        (EscrowError::LegalHoldBlocksTreasuryDustSweep, "LegalHoldBlocksTreasuryDustSweep", 30),
+        (EscrowError::SweepAmountNotPositive, "SweepAmountNotPositive", 31),
+        (EscrowError::SweepAmountExceedsMax, "SweepAmountExceedsMax", 32),
+        (EscrowError::DustSweepNotTerminal, "DustSweepNotTerminal", 33),
+        (EscrowError::NoFundingTokenBalanceToSweep, "NoFundingTokenBalanceToSweep", 34),
+        (EscrowError::EffectiveSweepAmountZero, "EffectiveSweepAmountZero", 35),
+        (EscrowError::TransferAmountNotPositive, "TransferAmountNotPositive", 36),
+        (EscrowError::InsufficientTokenBalanceBeforeTransfer, "InsufficientTokenBalanceBeforeTransfer", 37),
+        (EscrowError::SenderBalanceUnderflow, "SenderBalanceUnderflow", 38),
+        (EscrowError::RecipientBalanceUnderflow, "RecipientBalanceUnderflow", 39),
+        (EscrowError::SenderBalanceDeltaMismatch, "SenderBalanceDeltaMismatch", 40),
+        (EscrowError::RecipientBalanceDeltaMismatch, "RecipientBalanceDeltaMismatch", 41),
+        (EscrowError::SweepExceedsLiabilityFloor, "SweepExceedsLiabilityFloor", 42),
+        (EscrowError::SelfTransferNotAllowed, "SelfTransferNotAllowed", 43),
+        (EscrowError::PrimaryAttestationAlreadyBound, "PrimaryAttestationAlreadyBound", 50),
+        (EscrowError::AttestationAppendLogCapacityReached, "AttestationAppendLogCapacityReached", 51),
+        (EscrowError::AttestationIndexOutOfRange, "AttestationIndexOutOfRange", 52),
+        (EscrowError::AttestationAlreadyRevoked, "AttestationAlreadyRevoked", 53),
+        (EscrowError::AttestationBatchEmpty, "AttestationBatchEmpty", 54),
+        (EscrowError::AttestationBatchTooLarge, "AttestationBatchTooLarge", 55),
+        (EscrowError::AttestationNotRevoked, "AttestationNotRevoked", 56),
+        (EscrowError::AttestationReadLimitZero, "AttestationReadLimitZero", 57),
+        (EscrowError::AttestationReadLimitTooLarge, "AttestationReadLimitTooLarge", 58),
+        (EscrowError::CollateralAmountNotPositive, "CollateralAmountNotPositive", 60),
+        (EscrowError::CollateralAssetEmpty, "CollateralAssetEmpty", 61),
+        (EscrowError::CollateralTimestampBackwards, "CollateralTimestampBackwards", 62),
+        (EscrowError::NoCollateralToClear, "NoCollateralToClear", 63),
+        (EscrowError::CollateralBatchEmpty, "CollateralBatchEmpty", 64),
+        (EscrowError::CollateralBatchTooLarge, "CollateralBatchTooLarge", 65),
+        (EscrowError::CollateralNotOpen, "CollateralNotOpen", 66),
+        (EscrowError::PausedBlocksCollateral, "PausedBlocksCollateral", 67),
+        (EscrowError::InvestorBatchEmpty, "InvestorBatchEmpty", 70),
+        (EscrowError::InvestorBatchTooLarge, "InvestorBatchTooLarge", 71),
+        (EscrowError::AllowlistLimitOutOfRange, "AllowlistLimitOutOfRange", 72),
+        (EscrowError::AllowlistCapacityReached, "AllowlistCapacityReached", 73),
+        (EscrowError::FundingBatchEmpty, "FundingBatchEmpty", 82),
+        (EscrowError::FundingBatchTooLarge, "FundingBatchTooLarge", 83),
+        (EscrowError::FundingBatchDuplicateInvestor, "FundingBatchDuplicateInvestor", 84),
+        (EscrowError::ContributionReadBatchTooLarge, "ContributionReadBatchTooLarge", 203),
+        (EscrowError::TargetNotPositive, "TargetNotPositive", 86),
+        (EscrowError::TargetUpdateNotOpen, "TargetUpdateNotOpen", 87),
+        (EscrowError::TargetBelowFundedAmount, "TargetBelowFundedAmount", 88),
+        (EscrowError::CapLowerNotOpen, "CapLowerNotOpen", 75),
+        (EscrowError::NoInvestorCapConfigured, "NoInvestorCapConfigured", 76),
+        (EscrowError::NewCapNotLower, "NewCapNotLower", 77),
+        (EscrowError::NewCapNotHigher, "NewCapNotHigher", 176),
+        (EscrowError::NewCapBelowCurrentFunderCount, "NewCapBelowCurrentFunderCount", 78),
+        (EscrowError::FloorRaiseNotOpen, "FloorRaiseNotOpen", 186),
+        (EscrowError::NewFloorNotHigher, "NewFloorNotHigher", 187),
+        (EscrowError::FloorLowerNotOpen, "FloorLowerNotOpen", 195),
+        (EscrowError::NewFloorNotPositive, "NewFloorNotPositive", 196),
+        (EscrowError::NewFloorNotLower, "NewFloorNotLower", 197),
+        (EscrowError::MaturityUpdateNotOpen, "MaturityUpdateNotOpen", 79),
+        (EscrowError::NewAdminSameAsCurrent, "NewAdminSameAsCurrent", 80),
+        (EscrowError::PendingAdminUnchanged, "PendingAdminUnchanged", 177),
+        (EscrowError::MaturityUnchanged, "MaturityUnchanged", 81),
+        (EscrowError::AdminProposalExpired, "AdminProposalExpired", 85),
+        (EscrowError::MigrationVersionMismatch, "MigrationVersionMismatch", 90),
+        (EscrowError::AlreadyCurrentSchemaVersion, "AlreadyCurrentSchemaVersion", 91),
+        (EscrowError::NoMigrationPath, "NoMigrationPath", 92),
+        (EscrowError::FundingAmountNotPositive, "FundingAmountNotPositive", 100),
+        (EscrowError::FundingBelowMinContribution, "FundingBelowMinContribution", 101),
+        (EscrowError::LegalHoldBlocksFunding, "LegalHoldBlocksFunding", 102),
+        (EscrowError::EscrowNotOpenForFunding, "EscrowNotOpenForFunding", 103),
+        (EscrowError::InvestorNotAllowlisted, "InvestorNotAllowlisted", 104),
+        (EscrowError::InvestorContributionOverflow, "InvestorContributionOverflow", 105),
+        (EscrowError::InvestorContributionExceedsCap, "InvestorContributionExceedsCap", 106),
+        (EscrowError::UniqueInvestorCapReached, "UniqueInvestorCapReached", 107),
+        (EscrowError::TieredSecondDeposit, "TieredSecondDeposit", 108),
+        (EscrowError::InvestorClaimTimeOverflow, "InvestorClaimTimeOverflow", 109),
+        (EscrowError::FundedAmountOverflow, "FundedAmountOverflow", 110),
+        (EscrowError::CommitmentLockExceedsMaturity, "CommitmentLockExceedsMaturity", 111),
+        (EscrowError::InvestorTotalDepositedOverflow, "InvestorTotalDepositedOverflow", 112),
+        (EscrowError::LegalHoldBlocksSettlement, "LegalHoldBlocksSettlement", 120),
+        (EscrowError::SettlementUnauthorized, "SettlementUnauthorized", 304),
+        (EscrowError::SettlementNotFunded, "SettlementNotFunded", 121),
+        (EscrowError::MaturityNotReached, "MaturityNotReached", 122),
+        (EscrowError::LegalHoldBlocksWithdrawal, "LegalHoldBlocksWithdrawal", 123),
+        (EscrowError::WithdrawalNotFunded, "WithdrawalNotFunded", 124),
+        (EscrowError::LegalHoldBlocksInvestorClaims, "LegalHoldBlocksInvestorClaims", 125),
+        (EscrowError::NoContributionToClaim, "NoContributionToClaim", 126),
+        (EscrowError::InvestorClaimNotSettled, "InvestorClaimNotSettled", 127),
+        (EscrowError::InvestorCommitmentLockNotExpired, "InvestorCommitmentLockNotExpired", 128),
+        (EscrowError::ComputePayoutArithmeticOverflow, "ComputePayoutArithmeticOverflow", 129),
+        (EscrowError::FundingTokenScaleInvalid, "FundingTokenScaleInvalid", 130),
+        (EscrowError::LegalHoldBlocksCancelFunding, "LegalHoldBlocksCancelFunding", 140),
+        (EscrowError::CancelFundingNotOpen, "CancelFundingNotOpen", 141),
+        (EscrowError::RefundNotCancelled, "RefundNotCancelled", 142),
+        (EscrowError::NoContributionToRefund, "NoContributionToRefund", 143),
+        (EscrowError::RefundBatchEmpty, "RefundBatchEmpty", 144),
+        (EscrowError::RefundBatchTooLarge, "RefundBatchTooLarge", 145),
+        (EscrowError::UnfundBatchEmpty, "UnfundBatchEmpty", 282),
+        (EscrowError::UnfundBatchTooLarge, "UnfundBatchTooLarge", 283),
+        (EscrowError::UnfundBatchDuplicateInvestor, "UnfundBatchDuplicateInvestor", 284),
+        (EscrowError::LegalHoldClearRequestMissing, "LegalHoldClearRequestMissing", 150),
+        (EscrowError::LegalHoldClearNotReady, "LegalHoldClearNotReady", 151),
+        (EscrowError::LegalHoldClearDelayOverflow, "LegalHoldClearDelayOverflow", 152),
+        (EscrowError::LegalHoldNotActive, "LegalHoldNotActive", 153),
+        (EscrowError::FundingDeadlinePassed, "FundingDeadlinePassed", 164),
+        (EscrowError::LegalHoldBlocksBeneficiaryRotation, "LegalHoldBlocksBeneficiaryRotation", 160),
+        (EscrowError::RotationNotOpen, "RotationNotOpen", 161),
+        (EscrowError::NewSmeSameAsCurrent, "NewSmeSameAsCurrent", 162),
+        (EscrowError::LegalHoldBlocksPayerRotation, "LegalHoldBlocksPayerRotation", 163),
+        (EscrowError::PayerRotationNotOpen, "PayerRotationNotOpen", 178),
+        (EscrowError::PayerRotationSameAsCurrent, "PayerRotationSameAsCurrent", 179),
+        (EscrowError::PausedBlocksPayerRotation, "PausedBlocksPayerRotation", 190),
+        (EscrowError::DisputeBlocksPayerRotation, "DisputeBlocksPayerRotation", 191),
+        (EscrowError::PayerImmutableAfterFunding, "PayerImmutableAfterFunding", 192),
+        (EscrowError::PausedBlocksBeneficiaryRotation, "PausedBlocksBeneficiaryRotation", 193),
+        (EscrowError::DisputeBlocksBeneficiaryRotation, "DisputeBlocksBeneficiaryRotation", 194),
+        (EscrowError::NoPendingAdmin, "NoPendingAdmin", 256),
+        (EscrowError::AdminNonceMismatch, "AdminNonceMismatch", 257),
+        (EscrowError::InsufficientContractBalance, "InsufficientContractBalance", 165),
+        (EscrowError::MaturityInPast, "MaturityInPast", 166),
+        (EscrowError::MaturityExceedsMaxHorizon, "MaturityExceedsMaxHorizon", 167),
+        (EscrowError::AttestationDigestNotRevoked, "AttestationDigestNotRevoked", 280),
+        (EscrowError::FundingDeadlineUpdateNotOpen, "FundingDeadlineUpdateNotOpen", 169),
+        (EscrowError::PayoutZero, "PayoutZero", 170),
+        (EscrowError::InboundTransferAmountNotPositive, "InboundTransferAmountNotPositive", 171),
+        (EscrowError::InboundInsufficientTokenBalanceBeforeTransfer, "InboundInsufficientTokenBalanceBeforeTransfer", 172),
+        (EscrowError::InboundSenderBalanceUnderflow, "InboundSenderBalanceUnderflow", 173),
+        (EscrowError::InboundSenderBalanceDeltaMismatch, "InboundSenderBalanceDeltaMismatch", 174),
+        (EscrowError::InboundRecipientBalanceUnderflow, "InboundRecipientBalanceUnderflow", 175),
+        (EscrowError::InboundRecipientBalanceDeltaMismatch, "InboundRecipientBalanceDeltaMismatch", 281),
+        (EscrowError::PausedBlocksFunding, "PausedBlocksFunding", 210),
+        (EscrowError::PausedBlocksSettlement, "PausedBlocksSettlement", 211),
+        (EscrowError::PausedBlocksWithdrawal, "PausedBlocksWithdrawal", 212),
+        (EscrowError::PausedBlocksInvestorClaims, "PausedBlocksInvestorClaims", 213),
+        (EscrowError::PauseClearScopeMismatch, "PauseClearScopeMismatch", 214),
+        (EscrowError::ProtocolFeeBpsOutOfRange, "ProtocolFeeBpsOutOfRange", 215),
+        (EscrowError::WithdrawFeeArithmeticOverflow, "WithdrawFeeArithmeticOverflow", 216),
+        (EscrowError::WithdrawNetArithmeticUnderflow, "WithdrawNetArithmeticUnderflow", 217),
+        (EscrowError::FundingDeadlineAtOrAfterMaturity, "FundingDeadlineAtOrAfterMaturity", 218),
+        (EscrowError::MaturityTooCloseToFundingDeadline, "MaturityTooCloseToFundingDeadline", 273),
+        (EscrowError::SettlementBatchEmpty, "SettlementBatchEmpty", 223),
+        (EscrowError::SettlementBatchTooLarge, "SettlementBatchTooLarge", 224),
+        (EscrowError::UnfundEscrowNotOpen, "UnfundEscrowNotOpen", 220),
+        (EscrowError::OverWithdrawal, "OverWithdrawal", 221),
+        (EscrowError::UnfundLegalHoldActive, "UnfundLegalHoldActive", 222),
+        (EscrowError::PauseMaxDurationOutOfRange, "PauseMaxDurationOutOfRange", 230),
+        (EscrowError::PauseToggleLimitOutOfRange, "PauseToggleLimitOutOfRange", 231),
+        (EscrowError::PauseToggleWindowOutOfRange, "PauseToggleWindowOutOfRange", 225),
+        (EscrowError::PauseRateLimitInvalidCombination, "PauseRateLimitInvalidCombination", 226),
+        (EscrowError::PauseToggleRateLimitExceeded, "PauseToggleRateLimitExceeded", 227),
+        (EscrowError::YieldBpsUpdateNotOpen, "YieldBpsUpdateNotOpen", 228),
+        (EscrowError::YieldBpsUnchanged, "YieldBpsUnchanged", 229),
+        (EscrowError::StorageLimitNotPositive, "StorageLimitNotPositive", 232),
+        (EscrowError::StorageLimitOutOfRange, "StorageLimitOutOfRange", 233),
+        (EscrowError::ReleaseFeeArithmeticOverflow, "ReleaseFeeArithmeticOverflow", 234),
+        (EscrowError::ReleaseNetArithmeticUnderflow, "ReleaseNetArithmeticUnderflow", 235),
+        (EscrowError::BumpTtlBatchEmpty, "BumpTtlBatchEmpty", 238),
+        (EscrowError::BumpTtlBatchTooLarge, "BumpTtlBatchTooLarge", 239),
+        (EscrowError::EscrowAlreadySettled, "EscrowAlreadySettled", 240),
+        (EscrowError::DisputeBlocksWithdrawal, "DisputeBlocksWithdrawal", 241),
+        (EscrowError::DisputeBlocksSettlement, "DisputeBlocksSettlement", 242),
+        (EscrowError::DisputeBlocksInvestorClaims, "DisputeBlocksInvestorClaims", 243),
+        (EscrowError::DisputeBlocksPartialSettle, "DisputeBlocksPartialSettle", 244),
+        (EscrowError::DisputeBlocksRefund, "DisputeBlocksRefund", 245),
+        (EscrowError::DisputeBlocksUnfund, "DisputeBlocksUnfund", 246),
+        (EscrowError::DisputeBlocksSweep, "DisputeBlocksSweep", 247),
+        (EscrowError::DisputeOpenUnauthorized, "DisputeOpenUnauthorized", 248),
+        (EscrowError::DisputeCloseUnauthorized, "DisputeCloseUnauthorized", 249),
+        (EscrowError::DisputeAlreadyOpen, "DisputeAlreadyOpen", 250),
+        (EscrowError::DisputeNotOpen, "DisputeNotOpen", 305),
+        (EscrowError::DisputeEscrowTerminated, "DisputeEscrowTerminated", 311),
+        (EscrowError::CallbackWrongOrigin, "CallbackWrongOrigin", 286),
+        (EscrowError::CallbackWrongNonce, "CallbackWrongNonce", 287),
+        (EscrowError::CallbackWrongPhase, "CallbackWrongPhase", 288),
+        (EscrowError::CallbackReplayed, "CallbackReplayed", 289),
+        (EscrowError::CallbackAfterCancellation, "CallbackAfterCancellation", 290),
+        (EscrowError::CallbackNotFound, "CallbackNotFound", 291),
+        (EscrowError::RegistryImmutableAfterFunding, "RegistryImmutableAfterFunding", 292),
+        (EscrowError::BeneficiaryImmutableAfterFunding, "BeneficiaryImmutableAfterFunding", 293),
+        (EscrowError::AdminRecoveryNotExpired, "AdminRecoveryNotExpired", 294),
+        (EscrowError::UniqueInvestorHardCapReached, "UniqueInvestorHardCapReached", 261),
+        (EscrowError::PerInvestorCapExceedsFundingTarget, "PerInvestorCapExceedsFundingTarget", 268),
+        (EscrowError::PerInvestorCapBelowMinContributionFloor, "PerInvestorCapBelowMinContributionFloor", 270),
+        (EscrowError::MinContributionFloorExceedsMaxPerInvestor, "MinContributionFloorExceedsMaxPerInvestor", 301),
+        (EscrowError::MinContributionFloorExceedsFundingTarget, "MinContributionFloorExceedsFundingTarget", 302),
+        (EscrowError::MaxPerInvestorCapBelowExistingContribution, "MaxPerInvestorCapBelowExistingContribution", 303),
+        (EscrowError::HorizonNotRaised, "HorizonNotRaised", 271),
+        (EscrowError::PayerProposalExpired, "PayerProposalExpired", 296),
+        (EscrowError::NoPendingPayer, "NoPendingPayer", 297),
+        (EscrowError::PayerRecoveryNotOpen, "PayerRecoveryNotOpen", 298),
+        (EscrowError::NothingToWithdraw, "NothingToWithdraw", 299),
+        (EscrowError::DisputeBlocksCancelFunding, "DisputeBlocksCancelFunding", 267),
+        (EscrowError::ResidualContributionBelowFloor, "ResidualContributionBelowFloor", 306),
+        (EscrowError::RoleAddressesMustBeDistinct, "RoleAddressesMustBeDistinct", 307),
+        (EscrowError::PartialSettleNoFunds, "PartialSettleNoFunds", 209),
+        (EscrowError::FundingTokenDecimalsOutOfRange, "FundingTokenDecimalsOutOfRange", 308),
+        (EscrowError::InitAddressIsContract, "InitAddressIsContract", 269),
+        (EscrowError::MaxPerInvestorExceedsAmount, "MaxPerInvestorExceedsAmount", 309),
+        (EscrowError::MinContributionExceedsMaxPerInvestor, "MinContributionExceedsMaxPerInvestor", 310),
+        (EscrowError::FundingTokenDecimalsMismatch, "FundingTokenDecimalsMismatch", 312),
+    ];
+
+    let mut seen_names = std::collections::BTreeSet::new();
+    let mut seen_codes = std::collections::BTreeMap::new();
+    for &(variant, name, expected_code) in TABLE {
+        let actual_code = variant as u32;
+        assert_eq!(actual_code, expected_code, "discriminant drift for {name}");
+        assert!(seen_names.insert(name), "duplicate EscrowError name in table: {name}");
+        if let Some(prev) = seen_codes.insert(actual_code, name) {
+            panic!("duplicate EscrowError discriminant {actual_code}: {prev} and {name}");
+        }
+    }
+
+    // Verify TABLE covers every variant declared in `pub enum EscrowError` in lib.rs.
+    let lib_src = include_str!("../lib.rs");
+    let mut in_enum = false;
+    let mut src_map = std::collections::BTreeMap::new();
+    for line in lib_src.lines() {
+        if line.contains("pub enum EscrowError") {
+            in_enum = true;
+            continue;
+        }
+        if in_enum {
+            let trimmed = line.trim();
+            if trimmed == "}" {
+                break;
+            }
+            if trimmed.is_empty() || trimmed.starts_with("//") || trimmed.starts_with("#") {
+                continue;
+            }
+            if let Some((lhs, rhs)) = trimmed.split_once('=') {
+                let name = lhs.trim();
+                let code_str = rhs.trim().trim_end_matches(',').trim();
+                let code: u32 = code_str.parse().expect("valid u32 discriminant");
+                if let Some(prev) = src_map.insert(code, name) {
+                    panic!("duplicate EscrowError discriminant {code} in lib.rs: {prev} and {name}");
+                }
+                assert!(seen_names.contains(name), "EscrowError::{name} missing from stability table");
+            }
+        }
+    }
+    assert_eq!(src_map.len(), TABLE.len(), "TABLE count must match EscrowError variants in lib.rs");
+
+    // Verify checked-in snapshot matches TABLE.
+    let snap_src = include_str!("../../escrow_error_snapshot.json");
+    let mut snap_map = std::collections::BTreeMap::new();
+    for line in snap_src.lines() {
+        let trimmed = line.trim().trim_end_matches(',');
+        if let Some((k, v)) = trimmed.split_once(':') {
+            let name = k.trim().trim_matches('"');
+            let code: u32 = v.trim().parse().expect("valid u32 in snapshot");
+            snap_map.insert(name, code);
+        }
+    }
+    assert_eq!(snap_map.len(), TABLE.len(), "snapshot count must match TABLE");
+    for &(_, name, code) in TABLE {
+        assert_eq!(snap_map.get(name).copied(), Some(code), "snapshot mismatch for {name}");
+    }
+}
+
+#[test]
 #[ignore = "triaged: canonical error table requires API reconciliation"]
 fn escrow_error_discriminants_match_canonical_table() {
     const TABLE: &[(EscrowError, u32)] = &[

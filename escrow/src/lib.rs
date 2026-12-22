@@ -773,8 +773,6 @@ pub enum EscrowError {
     AllowlistLimitOutOfRange = 72,
     /// Adding an investor would exceed the configured allowlist capacity.
     AllowlistCapacityReached = 73,
-    /// A token amount did not meet the exact decimal-scale requirement for the funding token.
-    FundingTokenScaleInvalid = 74,
     /// [`StarfundEscrow::fund_batch`] received an empty entries vector.
     FundingBatchEmpty = 82,
     /// [`StarfundEscrow::fund_batch`] exceeded [`MAX_FUND_BATCH`].
@@ -1157,11 +1155,11 @@ pub enum EscrowError {
     /// [`StarfundEscrow::compute_investor_payout`]. Reject at the transition instead.
     PartialSettleNoFunds = 209,
     /// [`StarfundEscrow::init`] configured token decimals above the supported maximum of 18.
-    FundingTokenDecimalsOutOfRange = 268,
+    FundingTokenDecimalsOutOfRange = 308,
     /// [`StarfundEscrow::init`] used the escrow contract address as the token or recipient.
     InitAddressIsContract = 269,
     /// [`StarfundEscrow::init`] configured `max_per_investor` above the funding target.
-    MaxPerInvestorExceedsAmount = 270,
+    MaxPerInvestorExceedsAmount = 309,
     /// [`StarfundEscrow::init`] configured `min_contribution` above `max_per_investor`.
     MinContributionExceedsMaxPerInvestor = 271,
     /// fee split rejected invalid inputs.
