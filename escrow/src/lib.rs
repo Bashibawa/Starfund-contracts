@@ -151,12 +151,18 @@ extern crate std;
 
 use core::{clone::Clone, default::Default};
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error,
+    contract, contractevent, contractimpl, contracttype, panic_with_error,
     symbol_short, token::TokenClient, Address, BytesN, Env, String, Symbol, Vec,
 };
 
 pub mod external_calls;
 mod keys;
+mod errors;
+mod types;
+
+pub use errors::{CloseError, EscrowError, FeeScheduleError};
+pub use types::DataKey;
+
 #[cfg(any(test, feature = "testutils"))]
 mod fixtures;
 #[cfg(any(test, feature = "testutils"))]
@@ -1241,7 +1247,6 @@ pub enum EscrowError {
     /// Admin configuration setter blocked by an active dispute (see [`guard_admin_config`]).
     DisputeBlocksAdminConfig = 343,
 }
-
 #[inline(always)]
 pub(crate) fn fail(env: &Env, error: EscrowError) -> ! {
     panic_with_error!(env, error)
@@ -1769,6 +1774,18 @@ pub enum DataKey {
     SmeCollateralCommitmentBatch,
 }
 
+// --- Data types ---
+
+/// The class of flows a scoped operational pause can block.
+///
+/// The values map 1:1 onto the four pause-gated entrypoint families plus a
+/// catch-all. This is the **stored** scope value written by
+/// [`StarfundEscrow::set_paused`] and surfaced by
+/// [`StarfundEscrow::get_pause_state`].
+///
+/// # Semantics
+/// - An active pause stores exactly **one** `PauseScope`. `Funding` blocks only
+///   `fund` / `fund_with_commitment` / `fund_batch`; `Settlement`, `Withdrawal`,
 // --- Data types ---
 
 /// The class of flows a scoped operational pause can block.
