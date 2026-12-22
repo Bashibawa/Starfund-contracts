@@ -446,3 +446,100 @@ describe("Unknown-field policy enforcement for API requests (Issue #367)", () =>
   }
 });
 
+// ---------------------------------------------------------------------------
+// Contract Function Mapping Validation (Issue #598)
+// ---------------------------------------------------------------------------
+
+/**
+ * Parse all `pub fn <name>` declarations from `escrow/src/lib.rs`.
+ * @param {string} rustSource
+ * @returns {Set<string>}
+ */
+function parseContractPubFns(rustSource) {
+  const fns = new Set();
+  const re = /^\s*pub\s+fn\s+([a-zA-Z0-9_]+)\s*\(/gm;
+  let match;
+  while ((match = re.exec(rustSource)) !== null) {
+    fns.add(match[1]);
+  }
+  return fns;
+}
+
+/**
+ * Recursively collect all `StarfundEscrow.<fn>` references in a parsed OpenAPI object.
+ * @param {unknown} node
+ * @param {string} currentPath
+ * @param {Array<{ path: string, fnName: string }>} results
+ * @returns {Array<{ path: string, fnName: string }>}
+ */
+function collectContractRefs(node, currentPath = "$", results = []) {
+  if (typeof node === "string") {
+    const re = /\bStarfundEscrow\.([a-zA-Z0-9_]+)/g;
+    let match;
+    while ((match = re.exec(node)) !== null) {
+      results.push({ path: currentPath, fnName: match[1] });
+    }
+    return results;
+  }
+  if (Array.isArray(node)) {
+    node.forEach((item, idx) => collectContractRefs(item, `${currentPath}[${idx}]`, results));
+    return results;
+  }
+  if (node && typeof node === "object") {
+    for (const [key, value] of Object.entries(node)) {
+      collectContractRefs(value, `${currentPath}.${key}`, results);
+    }
+  }
+  return results;
+}
+
+/**
+ * Return any contract function references in `specObj` that are absent from `knownFns`.
+ * @param {unknown} specObj
+ * @param {Set<string>} knownFns
+ * @returns {Array<{ path: string, fnName: string }>}
+ */
+function findUnknownContractRefs(specObj, knownFns) {
+  return collectContractRefs(specObj).filter((ref) => !knownFns.has(ref.fnName));
+}
+
+describe("OpenAPI contract function mapping validation (Issue #598)", () => {
+  const libRsPath = path.join(__dirname, "..", "..", "escrow", "src", "lib.rs");
+  const libRsSource = fs.readFileSync(libRsPath, "utf8");
+  const contractFns = parseContractPubFns(libRsSource);
+
+  it("extracts public contract functions from escrow/src/lib.rs", () => {
+    assert.ok(contractFns.size > 0, "Expected at least one pub fn in escrow/src/lib.rs");
+    assert.ok(contractFns.has("init"), "Expected StarfundEscrow.init to exist");
+    assert.ok(contractFns.has("fund"), "Expected StarfundEscrow.fund to exist");
+    assert.ok(contractFns.has("settle"), "Expected StarfundEscrow.settle to exist");
+  });
+
+  it("verifies every StarfundEscrow.<fn> mapping in openapi.yaml names a real contract function", () => {
+    const refs = collectContractRefs(spec);
+    assert.ok(refs.length > 0, "Expected at least one StarfundEscrow.<fn> reference in openapi.yaml");
+
+    const unknown = findUnknownContractRefs(spec, contractFns);
+    assert.deepStrictEqual(
+      unknown,
+      [],
+      `Found unknown contract function references in openapi.yaml: ${JSON.stringify(unknown)}`
+    );
+  });
+
+  it("fails on an unknown contract function reference", () => {
+    const fakeSpec = {
+      paths: {
+        "/escrow/{invoiceId}/fake": {
+          post: {
+            description: "Calls `StarfundEscrow.nonexistent_contract_method`.",
+          },
+        },
+      },
+    };
+    const unknown = findUnknownContractRefs(fakeSpec, contractFns);
+    assert.strictEqual(unknown.length, 1);
+    assert.strictEqual(unknown[0].fnName, "nonexistent_contract_method");
+  });
+});
+
