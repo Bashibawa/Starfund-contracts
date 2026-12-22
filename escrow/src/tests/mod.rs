@@ -39,6 +39,9 @@ mod collateral_storage_tests;
 mod token_balance_tests;
 mod yield_tiers_page_tests;
 
+// Gate-by-gate coverage for `get_claimable_payout` (issue #565).
+mod claimable_payout_view_tests;
+
 // Claim-rollback coverage for `claim_investor_payout` (active).
 mod claim_rollback_tests;
 mod rent_bump_plan_tests;
@@ -58,11 +61,23 @@ mod update_funding_deadline_tests;
 // entrypoint under test) is not part of the current contract surface.
 // mod allowlist_compaction_tests;
 
-// Storage XDR compatibility fixtures (issue #404) — the fixture module and
-// its committed XDR payloads are not present in this branch, so the module
-// stays out of the default build until `escrow/src/tests/storage_compat`
-// and `escrow/src/tests/fixtures/` are restored.
-// mod storage_compat;
+// Storage XDR compatibility fixtures (issue #404).
+//
+// Provenance for the raw XDR fixtures under `escrow/src/tests/fixtures/`:
+//   - Source version: storage schema v5 (see `SCHEMA_VERSION` and
+//     docs/adr/ADR-007-storage-key-evolution.md).
+//   - Generation: fixtures are produced by serializing representative
+//     `DataKey` / `InvoiceEscrow` values with the v5 type definitions via
+//     `soroban_sdk::xdr` (`WriteXdr`) and committed as raw XDR bytes.
+//   - Commit: recorded alongside each fixture in `fixtures/README.md`.
+//   - Regeneration command: `cargo test -p starfund-escrow \
+//       storage_compat::regenerate_fixtures -- --ignored --nocapture`
+//     (see the module below for the exact serialization path).
+//
+// The tests decode each fixture with `ReadXdr`/`FromXdr` and compare semantic
+// fields against expected values. A breaking shape change fails unless a
+// migration path is registered (see `assert_migration_or_redeploy`).
+mod storage_compat;
 
 /// Registers a new escrow contract instance and returns its contract id.
 pub fn deploy_id(env: &Env) -> Address {
