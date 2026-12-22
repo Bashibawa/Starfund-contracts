@@ -326,7 +326,7 @@ fn raise_min_contribution_floor_within_target_succeeds() {
     let env = Env::default();
     let (client, _admin) = open_floor_escrow(&env, 1_000i128);
 
-    let new_floor = client.raise_min_contribution_floor(&2_000i128);
+    let new_floor = client.raise_min_contribution_floor(&2_000i128, &client.get_admin_nonce());
     assert_eq!(new_floor, 2_000i128);
     assert_eq!(client.get_min_contribution_floor(), 2_000i128);
 }
@@ -339,7 +339,7 @@ fn raise_min_contribution_floor_above_funding_target_reverts() {
     let (client, _admin) = open_floor_escrow(&env, 1_000i128);
 
     assert_contract_error(
-        client.try_raise_min_contribution_floor(&(TARGET + 1)),
+        client.try_raise_min_contribution_floor(&(TARGET + 1), &client.get_admin_nonce()),
         EscrowError::MinContributionExceedsAmount,
     );
 
@@ -354,7 +354,7 @@ fn raise_min_contribution_floor_equal_to_target_accepted() {
     let env = Env::default();
     let (client, _admin) = open_floor_escrow(&env, 1_000i128);
 
-    assert_eq!(client.raise_min_contribution_floor(&TARGET), TARGET);
+    assert_eq!(client.raise_min_contribution_floor(&TARGET, &client.get_admin_nonce()), TARGET);
     assert_eq!(client.get_min_contribution_floor(), TARGET);
 }
 
@@ -365,11 +365,11 @@ fn raise_min_contribution_floor_requires_strict_increase() {
     let (client, _admin) = open_floor_escrow(&env, 5_000i128);
 
     assert_contract_error(
-        client.try_raise_min_contribution_floor(&5_000i128),
+        client.try_raise_min_contribution_floor(&5_000i128, &client.get_admin_nonce()),
         EscrowError::NewFloorNotHigher,
     );
     assert_contract_error(
-        client.try_raise_min_contribution_floor(&1_000i128),
+        client.try_raise_min_contribution_floor(&1_000i128, &client.get_admin_nonce()),
         EscrowError::NewFloorNotHigher,
     );
 }
@@ -381,7 +381,7 @@ fn raise_min_contribution_floor_rejects_non_positive() {
     let (client, _admin) = open_floor_escrow(&env, 1_000i128);
 
     assert_contract_error(
-        client.try_raise_min_contribution_floor(&0i128),
+        client.try_raise_min_contribution_floor(&0i128, &client.get_admin_nonce()),
         EscrowError::NewFloorNotPositive,
     );
 }
@@ -397,7 +397,7 @@ fn raise_min_contribution_floor_rejects_when_not_open() {
     assert_eq!(client.get_escrow().status, 1u32);
 
     assert_contract_error(
-        client.try_raise_min_contribution_floor(&1_000i128),
+        client.try_raise_min_contribution_floor(&1_000i128, &client.get_admin_nonce()),
         EscrowError::FloorRaiseNotOpen,
     );
 }

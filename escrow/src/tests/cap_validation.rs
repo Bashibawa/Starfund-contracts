@@ -2328,7 +2328,7 @@ fn test_raise_max_per_investor_rejects_cap_above_funding_target() {
     );
 
     assert_contract_error(
-        client.try_raise_max_per_investor(&100_000_000_001i128),
+        client.try_raise_max_per_investor(&100_000_000_001i128, &client.get_admin_nonce()),
         EscrowError::PerInvestorCapExceedsFundingTarget,
     );
     assert_eq!(client.get_max_per_investor_cap(), Some(old_cap));
@@ -2366,7 +2366,7 @@ fn test_raise_max_per_investor_rejects_cap_below_minimum_contribution_floor() {
     );
 
     assert_contract_error(
-        client.try_raise_max_per_investor(&50_000_000_000i128),
+        client.try_raise_max_per_investor(&50_000_000_000i128, &client.get_admin_nonce()),
         EscrowError::PerInvestorCapBelowMinContributionFloor,
     );
     assert_eq!(client.get_max_per_investor_cap(), Some(old_cap));

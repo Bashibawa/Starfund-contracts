@@ -6699,7 +6699,7 @@ fn test_extend_funding_deadline_success_and_event() {
 
     init_with_funding_deadline(&env, &client, &admin, &sme, initial, 0);
 
-    let new_deadline = client.extend_funding_deadline(&extended);
+    let new_deadline = client.extend_funding_deadline(&extended, &client.get_admin_nonce());
 
     assert_eq!(new_deadline, extended);
 
@@ -6738,12 +6738,12 @@ fn test_extend_funding_deadline_rejects_equal_or_earlier() {
     init_with_funding_deadline(&env, &client, &admin, &sme, initial, 0);
 
     assert_contract_error(
-        client.try_extend_funding_deadline(&initial),
+        client.try_extend_funding_deadline(&initial, &client.get_admin_nonce()),
         EscrowError::FundingDeadlineNotExtended,
     );
 
     assert_contract_error(
-        client.try_extend_funding_deadline(&(initial - 1)),
+        client.try_extend_funding_deadline(&(initial - 1), &client.get_admin_nonce()),
         EscrowError::FundingDeadlineNotExtended,
     );
 }
@@ -6766,7 +6766,7 @@ fn test_extend_funding_deadline_rejects_past_maturity() {
     init_with_funding_deadline(&env, &client, &admin, &sme, initial, maturity);
 
     assert_contract_error(
-        client.try_extend_funding_deadline(&maturity),
+        client.try_extend_funding_deadline(&maturity, &client.get_admin_nonce()),
         EscrowError::FundingDeadlineAtOrAfterMaturity,
     );
 }
@@ -6787,7 +6787,7 @@ fn test_extend_funding_deadline_rejects_non_open_status() {
     client.cancel_funding(&0u32);
 
     assert_contract_error(
-        client.try_extend_funding_deadline(&(initial + 50)),
+        client.try_extend_funding_deadline(&(initial + 50), &client.get_admin_nonce()),
         EscrowError::FundingDeadlineUpdateNotOpen,
     );
 }
@@ -6811,7 +6811,7 @@ fn test_extend_funding_deadline_rejects_settled_status() {
     assert_eq!(client.get_escrow().status, 2);
 
     assert_contract_error(
-        client.try_extend_funding_deadline(&(initial + 50)),
+        client.try_extend_funding_deadline(&(initial + 50), &client.get_admin_nonce()),
         EscrowError::FundingDeadlineUpdateNotOpen,
     );
     assert_eq!(client.get_funding_deadline(), Some(initial));
@@ -6834,7 +6834,7 @@ fn test_extend_funding_deadline_rejects_withdrawn_status() {
     assert_eq!(client.get_escrow().status, 3);
 
     assert_contract_error(
-        client.try_extend_funding_deadline(&(initial + 50)),
+        client.try_extend_funding_deadline(&(initial + 50), &client.get_admin_nonce()),
         EscrowError::FundingDeadlineUpdateNotOpen,
     );
     assert_eq!(client.get_funding_deadline(), Some(initial));

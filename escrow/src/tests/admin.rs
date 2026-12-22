@@ -4040,7 +4040,7 @@ fn test_update_maturity_max_horizon_unauthorized() {
         &None,
         &None);
     env.mock_auths(&[]);
-    client.update_maturity_max_horizon(&3_600u64);
+    client.update_maturity_max_horizon(&3_600u64, &client.get_admin_nonce());
 }
 
 /// `update_maturity_max_horizon` must emit a `MaturityMaxHorizonUpdated` event
@@ -4074,7 +4074,7 @@ fn test_update_maturity_max_horizon_emits_event() {
         &None);
 
     let new_horizon = 3_600u64;
-    client.update_maturity_max_horizon(&new_horizon);
+    client.update_maturity_max_horizon(&new_horizon, &client.get_admin_nonce());
 
     let all_events = env.events().all();
     assert_eq!(
@@ -4136,7 +4136,7 @@ fn test_update_horizon_cannot_invalidate_existing_maturity() {
 
     // Lowering to 500 s would put the ceiling at 1_500, below the existing maturity.
     assert_contract_error(
-        client.try_update_maturity_max_horizon(&500u64),
+        client.try_update_maturity_max_horizon(&500u64, &client.get_admin_nonce()),
         EscrowError::MaturityExceedsMaxHorizon,
     );
     assert_eq!(
@@ -4182,7 +4182,7 @@ fn test_lowered_horizon_allows_within_horizon_maturity_update() {
         &None);
 
     // Lower the horizon to 2 hours.
-    client.update_maturity_max_horizon(&7_200u64);
+    client.update_maturity_max_horizon(&7_200u64, &client.get_admin_nonce());
     assert_eq!(client.get_maturity_max_horizon(), 7_200u64);
 
     // 1 hour from now (3_600 s) is within the new 2-hour horizon.

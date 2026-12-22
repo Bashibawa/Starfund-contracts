@@ -7071,8 +7071,9 @@ impl StarfundEscrow {
             .unwrap_or(DEFAULT_ALLOWLIST_LIMIT)
     }
 
-    pub fn set_allowlist_limit(env: Env, limit: u32) {
+    pub fn set_allowlist_limit(env: Env, limit: u32, expected_nonce: u32) {
         let _escrow = Self::load_escrow_require_admin(&env);
+        Self::consume_admin_nonce(&env, expected_nonce);
         ensure(
             &env,
             limit >= MIN_ALLOWLIST_LIMIT && limit <= MAX_ALLOWLIST_LIMIT,
@@ -7361,6 +7362,63 @@ impl StarfundEscrow {
         new_cap
     }
 
+    /// Raise the minimum contribution floor while the escrow is still open.
+    ///
+    /// Admin-only counterpart to [`StarfundEscrow::lower_min_contribution_floor`]. The new floor
+    /// applies to all subsequent [`StarfundEscrow::fund`] /
+    /// [`StarfundEscrow::fund_with_commitment`] calls, including follow-on deposits from existing
+    /// investors.
+    ///
+    /// # Upper bound
+    /// `new_floor` may never exceed [`InvoiceEscrow::funding_target`]. Mirroring the bound enforced
+    /// at [`StarfundEscrow::init`] (`min_contribution <= amount`, where `amount` seeds
+    /// `funding_target`), a floor above the target would make the escrow permanently unfundable:
+    /// every deposit that satisfies the floor would also overshoot the target, so no investor
+    /// could ever fund. The check reuses [`EscrowError::MinContributionExceedsAmount`] so callers
+    /// see the same error they already handle for the init-time bound.
+    ///
+    /// # Errors
+    /// - [`EscrowError::FloorRaiseNotOpen`] if the escrow is not open (status != 0).
+    /// - [`EscrowError::NewFloorNotPositive`] if `new_floor` is not positive.
+    /// - [`EscrowError::NewFloorNotHigher`] if `new_floor` is not strictly above the current floor.
+    /// - [`EscrowError::MinContributionExceedsAmount`] if `new_floor` exceeds `funding_target`.
+    pub fn raise_min_contribution_floor(env: Env, new_floor: i128, expected_nonce: u32) -> i128 {
+        let escrow = Self::load_escrow_require_admin(&env);
+        Self::consume_admin_nonce(&env, expected_nonce);
+
+        guard_status_eq(&env, escrow.status, 0, EscrowError::FloorRaiseNotOpen);
+        ensure(&env, new_floor > 0, EscrowError::NewFloorNotPositive);
+
+        let old_floor: i128 = env
+            .storage()
+            .instance()
+            .get(&keys::min_contribution_floor())
+            .unwrap_or(0);
+        ensure(&env, new_floor > old_floor, EscrowError::NewFloorNotHigher);
+
+        // A floor above the funding target can never be satisfied without overshooting the
+        // target, which would brick funding for the rest of the escrow's open lifetime.
+        ensure(
+            &env,
+            new_floor <= escrow.funding_target,
+            EscrowError::MinContributionExceedsAmount,
+        );
+
+        env.storage()
+            .instance()
+            .set(&keys::min_contribution_floor(), &new_floor);
+
+        MinContributionFloorRaised {
+            name: symbol_short!("floor_ra"),
+            invoice_id: escrow.invoice_id.clone(),
+            old_floor,
+            new_floor,
+        }
+        .publish(&env);
+
+        new_floor
+    }
+
     /// Lower the minimum contribution floor while the escrow is still open.
     ///
     /// This is admin-only and intentionally cannot raise the floor or set a non-positive
@@ -7421,7 +7479,10 @@ impl StarfundEscrow {
     /// - [`EscrowError::CapLowerNotOpen`] if escrow is not in Open state.
     /// - [`EscrowError::MaxPerInvestorCapNotConfigured`] if no cap was set at init.
     /// - [`EscrowError::MaxPerInvestorCapNotRaised`] if `new_cap <= current_cap`.
-    pub fn raise_max_per_investor(env: Env, new_cap: i128) -> i128 {
+    /// - [`EscrowError::PerInvestorCapExceedsFundingTarget`] if `new_cap` exceeds the funding target.
+    /// - [`EscrowError::PerInvestorCapBelowMinContributionFloor`] if `new_cap` is below the minimum
+    ///   contribution floor.
+    pub fn raise_max_per_investor(env: Env, new_cap: i128, expected_nonce: u32) -> i128 {
         let escrow = Self::load_escrow_require_admin(&env);
 
         guard_status_eq(&env, escrow.status, 0, EscrowError::CapLowerNotOpen);
@@ -7491,8 +7552,9 @@ impl StarfundEscrow {
     ///
     /// Admin-only. A cap must already be configured, and `new_cap` must be positive and
     /// strictly less than the current cap. The lower cap applies to subsequent deposits.
-    pub fn lower_max_per_investor(env: Env, new_cap: i128) -> i128 {
+    pub fn lower_max_per_investor(env: Env, new_cap: i128, expected_nonce: u32) -> i128 {
         let escrow = Self::load_escrow_require_admin(&env);
+        Self::consume_admin_nonce(&env, expected_nonce);
 
         guard_status_eq(
             &env,
@@ -9082,8 +9144,9 @@ impl StarfundEscrow {
     ///
     /// # Returns
     /// The updated [`InvoiceEscrow`] snapshot.
-    pub fn update_yield_bps(env: Env, new_yield_bps: i64) -> InvoiceEscrow {
+    pub fn update_yield_bps(env: Env, new_yield_bps: i64, expected_nonce: u32) -> InvoiceEscrow {
         let mut escrow = Self::load_escrow_require_admin(&env);
+        Self::consume_admin_nonce(&env, expected_nonce);
         guard_admin_config(&env);
 
         guard_status_eq(&env, escrow.status, 0, EscrowError::YieldBpsUpdateNotOpen);
@@ -9142,9 +9205,10 @@ impl StarfundEscrow {
     ///
     /// # Events
     /// Emits [`FundingDeadlineExtended`] with `invoice_id`, `old_deadline`, and `new_deadline`.
-    pub fn extend_funding_deadline(env: Env, new_deadline: u64) -> u64 {
+    pub fn extend_funding_deadline(env: Env, new_deadline: u64, expected_nonce: u32) -> u64 {
         let escrow = Self::load_escrow_require_admin(&env);
         guard_admin_config(&env);
+        Self::consume_admin_nonce(&env, expected_nonce);
 
         guard_status_eq(
             &env,
@@ -9219,8 +9283,9 @@ impl StarfundEscrow {
         }
     }
 
-    pub fn update_maturity_max_horizon(env: Env, new_horizon: u64) -> u64 {
+    pub fn update_maturity_max_horizon(env: Env, new_horizon: u64, expected_nonce: u32) -> u64 {
         let escrow = Self::load_escrow_require_admin(&env);
+        Self::consume_admin_nonce(&env, expected_nonce);
         guard_admin_config(&env);
 
         let old_horizon = env
@@ -9307,8 +9372,9 @@ impl StarfundEscrow {
     ///
     /// # Events
     /// Emits [`MaturityMaxHorizonLowered`] with the old and new horizons.
-    pub fn lower_maturity_max_horizon(env: Env, new_horizon: u64) -> u64 {
+    pub fn lower_maturity_max_horizon(env: Env, new_horizon: u64, expected_nonce: u32) -> u64 {
         let escrow = Self::load_escrow_require_admin(&env);
+        Self::consume_admin_nonce(&env, expected_nonce);
 
         let old_horizon = env
             .storage()
