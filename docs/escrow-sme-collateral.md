@@ -126,7 +126,7 @@ The scenarios below are covered by the focused collateral suite in
 
 Additional collateral scenarios (happy-path and validation) are also exercised in:
 - [`escrow/src/tests/admin.rs`](../escrow/src/tests/admin.rs) — collateral record in admin-flow baselines.
-- [`escrow/src/tests/integration.rs`](../escrow/src/tests/integration.rs) — `test_collateral_record_event_payload_is_metadata_only`, `test_collateral_replacement_event_contains_prior_amount`, and `test_collateral_clear_emits_one_dedicated_event_with_cleared_payload` for full event-payload verification.
+- [`escrow/src/tests/coverage.rs`](../escrow/src/tests/coverage.rs) — collateral recording, replacement prior-amount, and validation event-payload tests.
 
 ## Off-chain Risk-Team Handling
 

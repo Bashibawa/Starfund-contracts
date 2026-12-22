@@ -50,14 +50,24 @@ that need to detect breaking changes should pin to the deployed contract
 version and reconcile against this document, using the
 `(ledger, txHash, eventIndex)` cursor described in `docs/escrow-indexer.md`.
 
+`EVENT_SCHEMA_VERSION` history:
+
+- `2`: `invoice_id` is now a `#[topic]` (topic index 2) in `CollateralRecordedEvt`,
+  `TreasuryDustSwept`, `PrimaryAttestationBound`, `AttestationDigestAppended`,
+  `AttestationDigestRevoked`, `AttestationDigestUnrevoked`, `AllowlistEnabledChanged`,
+  `InvestorAllowlistChanged`, and `AdminProposalCleanedUp`. Previously these carried
+  `invoice_id` in the data payload only. Indexers that decoded those events by data
+  field must read `invoice_id` from topic 2 and may now filter on it.
+- `1`: initial event topic/data layout.
+
 ## Event Catalog
 
-The current contract defines 22 event structs.
+The current contract defines 29 event structs.
 
 | Rust event | `name` symbol | Entrypoint(s) |
 |---|---:|---|
 | `EscrowInitialized` | `escrow_ii` | `init` |
-| `MaxUniqueInvestorsCapLowered` | `inv_cap` | `lower_max_unique_investors` |
+| `MaxUniqueInvestorsCapLowered` | `lower_cap` | `lower_max_unique_investors` |
 | `EscrowFunded` | `funded` | `fund`, `fund_with_commitment` |
 | `FundingStateChanged` | `fund_chg` | `update_funding_target`, `partial_settle` |
 | `EscrowSettled` | `escrow_sd` | `settle` |
@@ -83,6 +93,8 @@ The current contract defines 22 event structs.
 | `AttestationDigestUnrevoked` | `att_unrev` | `unrevoke_attestation_digest` |
 | `AllowlistEnabledChanged` | `al_ena` | `set_allowlist_active` |
 | `InvestorAllowlistChanged` | `al_set` | `set_investor_allowlisted`, `set_investors_allowlisted` |
+| `CloseFinalizedEvt` | `close` | `close_escrow` |
+| `DisputeClosedEvt` | `disp_cl` | `close_dispute`, `set_dispute_active` |
 
 ## Complete Topic And Data Layout
 
@@ -122,7 +134,7 @@ Topics:
 | Index | Field | Type | Value |
 |---:|---|---|---|
 | 0 | fixed event topic | `Symbol` | `max_unique_investors_cap_lowered` |
-| 1 | `name` | `Symbol` | `inv_cap` |
+| 1 | `name` | `Symbol` | `lower_cap` |
 | 2 | `invoice_id` | `Symbol` | Escrow invoice id |
 
 Data:
@@ -631,3 +643,37 @@ Data:
 |---|---|
 | `allowed` | `bool` |
 | `timestamp` | `u64` |
+
+### `CloseFinalizedEvt`
+
+Emitted after successful `close_escrow`.
+
+Topics:
+
+| Index | Field | Type | Value |
+|---:|---|---|---|
+| 0 | fixed event topic | `Symbol` | `close_finalized_evt` |
+| 1 | `name` | `Symbol` | `close` |
+
+Data:
+
+| Field | Type |
+|---|---|
+| `metadata` | `CloseMetadata` (`{ admin: Address, timestamp: u64, sequence: u32 }`) |
+
+### `DisputeClosedEvt`
+
+Emitted after successful `close_dispute` or `set_dispute_active(false)`.
+
+Topics:
+
+| Index | Field | Type | Value |
+|---:|---|---|---|
+| 0 | fixed event topic | `Symbol` | `dispute_closed_evt` |
+| 1 | `name` | `Symbol` | `disp_cl` |
+
+Data:
+
+| Field | Type |
+|---|---|
+| `record` | `DisputeRecord` (`{ opened_at: u64, opened_by: Address, state: DisputeState, resolved_at: Option<u64>, resolved_by: Option<Address> }`) |

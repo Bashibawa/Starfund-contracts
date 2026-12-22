@@ -644,43 +644,6 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
-  /escrow/{invoiceId}/confirm:
-    post:
-      operationId: confirmPayment
-      summary: Confirm buyer payment
-      description: |
-        Records the buyer's explicit confirmation of payment via `StarfundEscrow.confirm_payment`.
-        Required before the SME can settle the escrow.
-      tags: [Escrow]
-      parameters:
-        - name: invoiceId
-          in: path
-          required: true
-          schema:
-            $ref: "#/components/schemas/InvoiceId"
-      responses:
-        "200":
-          description: Updated escrow state after confirmation.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/InvoiceEscrow"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "422":
-          description: Escrow is not in funded state or payment already confirmed.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-              example:
-                error: INVALID_STATE
-                message: "Escrow must be funded before payment confirmation."
-        "500":
-          $ref: "#/components/responses/InternalServerError"
-
   /escrow/{invoiceId}/unfund:
     post:
       operationId: unfundEscrow

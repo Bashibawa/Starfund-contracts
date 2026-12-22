@@ -52,7 +52,7 @@ Per the Soroban host-call boundary (see [`external_calls.rs`](../escrow/src/exte
 
 Tokens that subtract a fee on every transfer cause `received < amount` while `spent == amount`. This triggers `RecipientBalanceDeltaMismatch` (41).
 
-**Test coverage:** [`test_fee_on_transfer_token_rejected`](escrow/src/tests/external_calls_mocked.rs) in `external_calls_mocked.rs` validates this detection using a 1%-fee token mock.
+**Test coverage:** [`test_fee_on_transfer_token_rejected`](../escrow/src/tests/external_calls_mocked.rs) in `external_calls_mocked.rs` validates this detection using a 1%-fee token mock.
 
 ### Rebasing Tokens
 

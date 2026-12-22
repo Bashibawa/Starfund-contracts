@@ -39,7 +39,7 @@ analysis.
 
 Token movement (for deployments still using the v1 delegated model) is the responsibility of the
 **integration layer** that calls into this contract. See `escrow/src/external_calls.rs` and the
-[Token Integration Checklist](../ESCROW_TOKEN_INTEGRATION_CHECKLIST.md).
+[Token Integration Checklist](ESCROW_TOKEN_INTEGRATION_CHECKLIST.md).
 
 ---
 

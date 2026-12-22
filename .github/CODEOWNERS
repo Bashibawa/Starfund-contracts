@@ -1,0 +1,9 @@
+# Code Owners for Starfund-contracts
+# Contract paths require review from the repository maintainer.
+
+/escrow/        @ushpraise
+/Cargo.toml     @ushpraise
+/Cargo.lock     @ushpraise
+/.github/       @ushpraise
+/docs/          @ushpraise
+/SECURITY.md    @ushpraise

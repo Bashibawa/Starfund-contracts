@@ -8,7 +8,7 @@ tokenized invoices until settlement.
 
 ## Prerequisites
 
-- Rust 1.85.1 (pinned in `rust-toolchain.toml`)
+- Rust 1.91.0 (pinned in `rust-toolchain.toml`)
 - `wasm32v1-none` target for WASM builds: `rustup target add wasm32v1-none`
 - Soroban / Stellar CLI (optional — for deployment and contract interaction)
 
@@ -290,7 +290,7 @@ instance. That map is intentionally bounded.
 ## Test organization
 
 Escrow tests are organized by feature area under
-[`escrow/src/test/`](escrow/src/test):
+[`escrow/src/tests/`](escrow/src/tests):
 
 | File | Coverage area |
 |------|--------------|
@@ -300,7 +300,7 @@ Escrow tests are organized by feature area under
 | `admin.rs` | Admin-governed state changes, legal hold, migration guards, collateral metadata |
 | `properties.rs` | Proptest-based invariants |
 
-Shared helpers live in [`escrow/src/test.rs`](escrow/src/test.rs). Each test
+Shared helpers live in [`escrow/src/tests/test_utils.rs`](escrow/src/tests/test_utils.rs). Each test
 creates its own fresh `Env` so feature modules do not rely on hidden
 cross-test state.
 
@@ -468,3 +468,6 @@ MIT
 
 <!-- handsoff-issue-283 -->
 - #283: [Wave 10 #180] get_storage_limit Does Not Validate Key Presence Against Current Schema Version
+
+<!-- handsoff-issue-596 -->
+- #596: Add expected_nonce to RotatePayerRequest in the OpenAPI document

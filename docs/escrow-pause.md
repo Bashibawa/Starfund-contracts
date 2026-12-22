@@ -63,18 +63,34 @@ view that explains *what* is blocked and *why*.
 
 ---
 
-## Gated entrypoints
+## Gated entrypoints and `PauseEntry` matrix
 
-Gates are **scope-aware**: an entrypoint is blocked only if the active scope
-matches its family (`All`, or the matching single scope).
+Every gated entrypoint maps to an internal [`PauseEntry`] family (`Funding`,
+`Settlement`, `Withdrawal`, `Claims`, or `Admin`), and `PauseScope::blocks(entry)`
+decides whether the active pause blocks it:
 
-| Function | Scope | Error variant |
-|---|---|---|
-| `fund` / `fund_with_commitment` / `fund_batch` | Funding | `PausedBlocksFunding` (210) |
-| `settle`, `partial_settle` | Settlement | `PausedBlocksSettlement` (211) |
-| `withdraw` | Withdrawal | `PausedBlocksWithdrawal` (212) |
-| `claim_investor_payout` | Claims | `PausedBlocksInvestorClaims` (213) |
-| `cancel_funding` | Funding | `PausedBlocksCancelFunding` (214) |
+- `PauseScope::All` blocks **all** `PauseEntry` families.
+- `PauseScope::Funding`, `PauseScope::Settlement`, `PauseScope::Withdrawal`, and
+  `PauseScope::Claims` each block their matching `PauseEntry` family **and**
+  `PauseEntry::Admin`.
+- Consequently, `PauseEntry::Admin` operations (beneficiary rotation,
+  attestation log mutations, and SME collateral commitments) are frozen by
+  **any** active pause, regardless of the stored `PauseScope`.
+
+| Entrypoint | `PauseEntry` | Blocked by `PauseScope` | Error variant |
+|---|---|---|---|
+| `fund`, `fund_with_commitment`, `fund_batch` | `Funding` | `Funding`, `All` | `PausedBlocksFunding` (210) |
+| `cancel_funding` | `Funding` | `Funding`, `All` | `PausedBlocksCancelFunding` |
+| `rotate_payer` | `Funding` | `Funding`, `All` | `PausedBlocksPayerRotation` (190) |
+| `settle`, `partial_settle` (and `settleable_now` check) | `Settlement` | `Settlement`, `All` | `PausedBlocksSettlement` (211) |
+| `release` | `Withdrawal` | `Withdrawal`, `All` | `PausedBlocksRelease` |
+| `withdraw` | `Withdrawal` | `Withdrawal`, `All` | `PausedBlocksWithdrawal` (212) |
+| `claim_investor_payout` | `Claims` | `Claims`, `All` | `PausedBlocksInvestorClaims` (213) |
+| `rotate_beneficiary` | `Admin` | **Any** (`Funding`, `Settlement`, `Withdrawal`, `Claims`, `All`) | `PausedBlocksBeneficiaryRotation` (193) |
+| `append_attestation_digest` | `Admin` | **Any** (`Funding`, `Settlement`, `Withdrawal`, `Claims`, `All`) | `PausedBlocksAttestations` |
+| `revoke_attestation_digest`, `revoke_attestation_digests` | `Admin` | **Any** (`Funding`, `Settlement`, `Withdrawal`, `Claims`, `All`) | `PausedBlocksAttestations` |
+| `unrevoke_attestation_digest`, `unrevoke_attestation_digests` | `Admin` | **Any** (`Funding`, `Settlement`, `Withdrawal`, `Claims`, `All`) | `PausedBlocksAttestations` |
+| `record_sme_collateral_commitment`, `batch_record_collateral` | `Admin` | **Any** (`Funding`, `Settlement`, `Withdrawal`, `Claims`, `All`) | `PausedBlocksCollateral` (67) |
 
 The check calls `paused_active(&env)`, which:
 
@@ -84,12 +100,11 @@ The check calls `paused_active(&env)`, which:
 
 Operations that are **not** gated by the pause:
 
-- `get_*` accessors
+- `get_*` accessors (including `get_pause_state`, `is_paused`)
 - `set_paused` itself (admin can always unpause)
 - `set_pause_max_duration`, `get_pause_max_duration`, `set_pause_rate_limit`
 - `set_legal_hold`, `clear_legal_hold`, `request_clear_legal_hold`
-- `record_sme_collateral_commitment`
-- `bind_primary_attestation_hash` / `append_attestation_digest`
+- `bind_primary_attestation_hash`
 - `update_maturity`, `update_funding_target`, `propose_admin`, `accept_admin`, `migrate`
 
 ---
