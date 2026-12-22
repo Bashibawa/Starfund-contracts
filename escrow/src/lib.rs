@@ -4210,6 +4210,7 @@ impl StarfundEscrow {
     /// | Escrow not open or funded | [`EscrowError::PayerRotationNotOpen`] |
     /// | Funding has commenced (`funded_amount > 0`) | [`EscrowError::PayerImmutableAfterFunding`] |
     /// | `new_payer == current payer` | [`EscrowError::NewPayerSameAsCurrent`] |
+    /// | `new_payer` equals the SME or treasury | [`EscrowError::RoleAddressesMustBeDistinct`] |
     pub fn rotate_payer(env: Env, new_payer: Address, expected_nonce: u32) -> InvoiceEscrow {
         guard_not_legal_hold(&env, EscrowError::LegalHoldBlocksPayerRotation);
         guard_not_paused(
@@ -4241,6 +4242,10 @@ impl StarfundEscrow {
             EscrowError::NewPayerSameAsCurrent,
         );
 
+        // Preserve the init-time role separation: the new payer must not collide with
+        // the SME or treasury.
+        Self::ensure_admin_candidate_distinct_from_roles(&env, &escrow, &new_payer);
+
         escrow.payer.require_auth();
         escrow.admin.require_auth();
         Self::consume_admin_nonce(&env, expected_nonce);
@@ -4258,6 +4263,24 @@ impl StarfundEscrow {
         .publish(&env);
 
         escrow
+    }
+
+    /// Reject `candidate` if it collides with the escrow's SME or the bound treasury.
+    ///
+    /// Shared role-distinctness check: `init` enforces that admin, SME and treasury are
+    /// pairwise distinct ([`EscrowError::RoleAddressesMustBeDistinct`]); role rotations
+    /// reuse this helper so they cannot reintroduce a collision.
+    fn ensure_admin_candidate_distinct_from_roles(
+        env: &Env,
+        escrow: &InvoiceEscrow,
+        candidate: &Address,
+    ) {
+        let treasury = Self::treasury_or_fail(env);
+        ensure(
+            env,
+            *candidate != escrow.sme_address && *candidate != treasury,
+            EscrowError::RoleAddressesMustBeDistinct,
+        );
     }
 
     /// Load the current escrow and require payer authorization in one step.
