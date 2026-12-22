@@ -4964,13 +4964,11 @@ impl StarfundEscrow {
             .get(&DataKey::InvestorIndex)
             .unwrap_or_else(|| Vec::new(&env));
 
-        let len = index.len();
-        if start >= len || limit == 0 {
-            return Vec::new(&env);
-        }
-
-        let actual_limit = limit.min(MAX_INVESTOR_READ_BATCH);
-        let end = (start + actual_limit).min(len);
+        let (start, end) =
+            match Self::paginate_window(start, limit, MAX_INVESTOR_READ_BATCH, index.len()) {
+                Some(w) => w,
+                None => return Vec::new(&env),
+            };
 
         let mut result = Vec::new(&env);
         for i in start..end {
@@ -5094,13 +5092,11 @@ impl StarfundEscrow {
     /// A `Vec<YieldTier>` containing the yield tiers within the requested page.
     pub fn get_yield_tiers_page(env: Env, start: u32, limit: u32) -> Vec<YieldTier> {
         let tiers = Self::get_yield_tiers(env.clone());
-        let len = tiers.len();
-        if start >= len || limit == 0 {
-            return Vec::new(&env);
-        }
-
-        let actual_limit = limit.min(MAX_INVESTOR_READ_BATCH);
-        let end = (start + actual_limit).min(len);
+        let (start, end) =
+            match Self::paginate_window(start, limit, MAX_INVESTOR_READ_BATCH, tiers.len()) {
+                Some(w) => w,
+                None => return Vec::new(&env),
+            };
 
         let mut result = Vec::new(&env);
         for i in start..end {
@@ -5362,7 +5358,7 @@ impl StarfundEscrow {
         }
 
         let actual_limit = limit.min(MAX_ATTESTATION_READ_PAGE);
-        let end = (start + actual_limit).min(len);
+        let end = start.saturating_add(actual_limit).min(len);
 
         let mut result = Vec::new(&env);
         for i in start..end {
@@ -5575,13 +5571,11 @@ impl StarfundEscrow {
             .get(&DataKey::InvestorIndex)
             .unwrap_or_else(|| Vec::new(&env));
 
-        let len = index.len();
-        if len == 0 || limit == 0 || start >= len {
-            return Vec::new(&env);
-        }
-
-        let actual_limit = limit.min(MAX_RENT_BUMP_PLAN_BATCH);
-        let end = (start + actual_limit).min(len);
+        let (start, end) =
+            match Self::paginate_window(start, limit, MAX_RENT_BUMP_PLAN_BATCH, index.len()) {
+                Some(w) => w,
+                None => return Vec::new(&env),
+            };
 
         // Helper: classify a key given whether it is present.
         //
