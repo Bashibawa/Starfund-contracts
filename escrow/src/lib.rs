@@ -6337,6 +6337,41 @@ impl StarfundEscrow {
         .publish(&env);
     }
 
+    /// Withdraw a pending clear request made by [`StarfundEscrow::request_clear_legal_hold`].
+    /// The current admin must authorize. The legal hold itself stays active.
+    ///
+    /// # Errors
+    ///
+    /// | Condition | Typed error |
+    /// |-----------|-------------|
+    /// | no clear request is pending | [`EscrowError::LegalHoldClearRequestMissing`] |
+    ///
+    /// # Events
+    /// Emits [`LegalHoldClearCancelled`].
+    pub fn cancel_clear_legal_hold(env: Env, expected_nonce: u32) {
+        // Without a pending request there is nothing to withdraw; reject before consuming
+        // the admin nonce so a no-op call cannot burn it or emit a misleading event.
+        ensure(
+            &env,
+            env.storage()
+                .instance()
+                .has(&DataKey::LegalHoldClearableAt),
+            EscrowError::LegalHoldClearRequestMissing,
+        );
+        let escrow = Self::load_escrow_require_admin(&env);
+        Self::consume_admin_nonce(&env, expected_nonce);
+
+        env.storage()
+            .instance()
+            .remove(&DataKey::LegalHoldClearableAt);
+
+        LegalHoldClearCancelled {
+            name: symbol_short!("lh_cncl"),
+            invoice_id: escrow.invoice_id.clone(),
+        }
+        .publish(&env);
+    }
+
     /// Enable or disable the investor allowlist gate.
     ///
     /// When enabled (active = true), only addresses with [`DataKey::InvestorAllowlisted`] set to
