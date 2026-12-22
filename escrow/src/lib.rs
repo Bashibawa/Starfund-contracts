@@ -2180,6 +2180,14 @@ pub struct SettlementResult {
 /// - `min_contribution_floor`: Minimum per-deposit amount (0 = no floor).
 /// - `max_unique_investors_cap`: Optional cap on distinct investor addresses.
 /// - `max_per_investor_cap`: Optional cap on principal per single investor.
+/// - `legal_hold_clear_delay`: Minimum delay (seconds) between a clear request and applying it; `0` = none.
+/// - `pause_max_duration_secs`: Auto-expiry for an operational pause (seconds); `0` = unlimited.
+/// - `pause_toggle_max`: Max `set_paused` calls per rolling window; `0` = unlimited.
+/// - `pause_toggle_window_secs`: Rolling window length (seconds) for `pause_toggle_max`.
+/// - `allowlist_active`: Whether the funding allowlist gate is enabled.
+/// - `allowlist_limit`: Maximum number of allowlisted investors.
+/// - `storage_limit`: Storage TTL extension horizon in ledgers.
+/// - `token_decimals`: Funding-token decimal scale set at init; `None` when not configured.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct SettlementConfig {
@@ -2202,6 +2210,22 @@ pub struct SettlementConfig {
     pub max_unique_investors_cap: Option<u32>,
     /// Optional cap on total principal per single investor; `None` means unlimited.
     pub max_per_investor_cap: Option<i128>,
+    /// Minimum delay in seconds between a legal-hold clear request and its application; `0` = none.
+    pub legal_hold_clear_delay: u64,
+    /// Auto-expiry duration in seconds for an operational pause; `0` = unlimited.
+    pub pause_max_duration_secs: u64,
+    /// Maximum `set_paused` toggles allowed per rolling window; `0` = unlimited.
+    pub pause_toggle_max: u32,
+    /// Rolling window length in seconds for `pause_toggle_max`; `0` when unset.
+    pub pause_toggle_window_secs: u64,
+    /// Whether the funding allowlist gate is currently enabled.
+    pub allowlist_active: bool,
+    /// Maximum number of investors that may be allowlisted.
+    pub allowlist_limit: u32,
+    /// Storage TTL extension horizon in ledgers.
+    pub storage_limit: u32,
+    /// Funding-token decimal scale configured at init; `None` when not configured.
+    pub token_decimals: Option<u32>,
 }
 
 /// Cross-contract callback context binding origin, nonce, and lifecycle phase.
@@ -5678,6 +5702,13 @@ impl StarfundEscrow {
         let max_per_investor_cap: Option<i128> =
             env.storage().instance().get(&DataKey::MaxPerInvestorCap);
 
+        let (pause_toggle_max, pause_toggle_window_secs) = Self::get_pause_rate_limit(env.clone());
+
+        let token_decimals: Option<u32> = env
+            .storage()
+            .instance()
+            .get::<DataKey, u32>(&keys::funding_token_scale());
+
         SettlementConfig {
             yield_bps,
             maturity,
@@ -5688,6 +5719,14 @@ impl StarfundEscrow {
             min_contribution_floor,
             max_unique_investors_cap,
             max_per_investor_cap,
+            legal_hold_clear_delay: Self::get_legal_hold_clear_delay(env.clone()),
+            pause_max_duration_secs: Self::get_pause_max_duration(env.clone()),
+            pause_toggle_max,
+            pause_toggle_window_secs,
+            allowlist_active: Self::is_allowlist_active(env.clone()),
+            allowlist_limit: Self::get_allowlist_limit(env.clone()),
+            storage_limit: Self::get_storage_limit(env.clone()),
+            token_decimals,
         }
     }
 
