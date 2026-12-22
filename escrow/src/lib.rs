@@ -5002,6 +5002,46 @@ impl StarfundEscrow {
     pub fn get_investor_claim_not_before(env: Env, investor: Address) -> u64 {
         Self::get_persistent_investor_claim_not_before(&env, investor)
     }
+
+    /// Original lock duration in seconds recorded on the investor's first deposit.
+    /// Returns `0` for simple-fund and legacy positions without a stored commitment.
+    pub fn get_investor_commitment_lock_secs(env: Env, investor: Address) -> u64 {
+        Self::get_persistent_investor_committed_lock_secs(&env, investor)
+    }
+
+    /// Combined per-investor read: returns every investor-scoped flag and amount in one call.
+    ///
+    /// Equivalent to calling [`StarfundEscrow::get_contribution`],
+    /// [`StarfundEscrow::get_investor_yield_bps`],
+    /// [`StarfundEscrow::get_investor_claim_not_before`],
+    /// [`StarfundEscrow::get_investor_commitment_lock_secs`],
+    /// [`StarfundEscrow::is_investor_refunded`] and the claimed marker, but read in a single
+    /// invocation so the returned values are consistent with one another.
+    ///
+    /// Pure read; no auth required and no state mutation.
+    pub fn get_investor_state(env: Env, investor: Address) -> InvestorStateView {
+        // env.clone(): env is used again after this call for the remaining persistent reads.
+        let escrow = Self::get_escrow(env.clone());
+        let yield_bps = Self::get_persistent_investor_effective_yield(&env, investor.clone())
+            .unwrap_or(escrow.yield_bps);
+        let refunded: bool = env
+            .storage()
+            .persistent()
+            .get(&DataKey::InvestorRefunded(investor.clone()))
+            .unwrap_or(false);
+
+        InvestorStateView {
+            contribution: Self::get_persistent_investor_contribution(&env, investor.clone()),
+            yield_bps,
+            claim_not_before: Self::get_persistent_investor_claim_not_before(&env, investor.clone()),
+            commitment_lock_secs: Self::get_persistent_investor_committed_lock_secs(
+                &env,
+                investor.clone(),
+            ),
+            claimed: Self::get_persistent_investor_claimed(&env, investor),
+            refunded,
+        }
+    }
     /// Returns the yield-tier table configured at `init`.
     /// Returns an empty `Vec` when no tiers were configured.
     /// Order matches the validated non-decreasing ordering enforced at `init`.
@@ -10157,6 +10197,27 @@ pub struct DepositTotalView {
     pub total: i128,
     /// How `total` was derived.
     pub provenance: DepositTotalProvenance,
+}
+
+/// Read-only view returned by [`StarfundEscrow::get_investor_state`].
+///
+/// Bundles the per-investor amounts and flags that otherwise require separate calls,
+/// so off-chain callers get a consistent snapshot in one round trip.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct InvestorStateView {
+    /// Current principal contribution (see [`StarfundEscrow::get_contribution`]).
+    pub contribution: i128,
+    /// Effective yield in bps (see [`StarfundEscrow::get_investor_yield_bps`]).
+    pub yield_bps: i64,
+    /// Earliest claim timestamp; `0` if not gated (see [`StarfundEscrow::get_investor_claim_not_before`]).
+    pub claim_not_before: u64,
+    /// Original lock duration in seconds; `0` if none (see [`StarfundEscrow::get_investor_commitment_lock_secs`]).
+    pub commitment_lock_secs: u64,
+    /// Whether the investor's payout has been claimed.
+    pub claimed: bool,
+    /// Whether the investor's principal has been refunded in a cancelled escrow.
+    pub refunded: bool,
 }
 
 /// Read-only page returned by [`StarfundEscrow::get_funding_records_page`].
