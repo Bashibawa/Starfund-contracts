@@ -198,7 +198,7 @@ pub const SCHEMA_VERSION: u32 = 6;
 /// Bump this constant when a lifecycle event topic or required payload field
 /// changes in a way that is not backward compatible. Do not bump it for
 /// additive fields that keep old fields stable.
-pub const EVENT_SCHEMA_VERSION: u32 = 1;
+pub const EVENT_SCHEMA_VERSION: u32 = 2;
 
 /// Upper bound on [`StarfundEscrow::append_attestation_digest`] entries to keep storage bounded.
 /// Revocation via [`StarfundEscrow::revoke_attestation_digest`] does not consume a slot.
@@ -2891,6 +2891,7 @@ pub struct CollateralRecordedEvt {
     #[topic]
     pub name: Symbol,
     /// Invoice whose SME-reported metadata was updated.
+    #[topic]
     pub invoice_id: Symbol,
     /// SME-reported amount in the off-chain asset's own units; not a locked token balance.
     pub amount: i128,
@@ -3071,6 +3072,7 @@ pub struct RegistryRefRebound {
 pub struct TreasuryDustSwept {
     #[topic]
     pub name: Symbol,
+    #[topic]
     pub invoice_id: Symbol,
     /// Immutable treasury address that received the sweep.
     pub recipient: Address,
@@ -3083,6 +3085,7 @@ pub struct TreasuryDustSwept {
 pub struct PrimaryAttestationBound {
     #[topic]
     pub name: Symbol,
+    #[topic]
     pub invoice_id: Symbol,
     pub digest: BytesN<32>,
 }
@@ -3091,6 +3094,7 @@ pub struct PrimaryAttestationBound {
 pub struct AttestationDigestAppended {
     #[topic]
     pub name: Symbol,
+    #[topic]
     pub invoice_id: Symbol,
     pub index: u32,
     pub digest: BytesN<32>,
@@ -3100,6 +3104,7 @@ pub struct AttestationDigestAppended {
 pub struct AttestationDigestRevoked {
     #[topic]
     pub name: Symbol,
+    #[topic]
     pub invoice_id: Symbol,
     pub index: u32,
 }
@@ -3108,6 +3113,7 @@ pub struct AttestationDigestRevoked {
 pub struct AttestationDigestUnrevoked {
     #[topic]
     pub name: Symbol,
+    #[topic]
     pub invoice_id: Symbol,
     pub index: u32,
 }
@@ -3159,6 +3165,7 @@ pub struct AttestationDigestInfo {
 pub struct AllowlistEnabledChanged {
     #[topic]
     pub name: Symbol,
+    #[topic]
     pub invoice_id: Symbol,
     /// `1` = enabled, `0` = disabled.
     pub active: u32,
@@ -3168,6 +3175,7 @@ pub struct AllowlistEnabledChanged {
 pub struct InvestorAllowlistChanged {
     #[topic]
     pub name: Symbol,
+    #[topic]
     pub invoice_id: Symbol,
     pub investor: Address,
     /// `1` = allowed, `0` = blocked.
