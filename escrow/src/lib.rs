@@ -1142,6 +1142,14 @@ pub enum EscrowError {
     /// division edge case into [`StarfundEscrow::withdraw`] and
     /// [`StarfundEscrow::compute_investor_payout`]. Reject at the transition instead.
     PartialSettleNoFunds = 209,
+    /// [`StarfundEscrow::init`] configured token decimals above the supported maximum of 18.
+    FundingTokenDecimalsOutOfRange = 268,
+    /// [`StarfundEscrow::init`] used the escrow contract address as the token or recipient.
+    InitAddressIsContract = 269,
+    /// [`StarfundEscrow::init`] configured `max_per_investor` above the funding target.
+    MaxPerInvestorExceedsAmount = 270,
+    /// [`StarfundEscrow::init`] configured `min_contribution` above `max_per_investor`.
+    MinContributionExceedsMaxPerInvestor = 271,
     /// fee split rejected invalid inputs.
     InvalidFee = 300,
     /// fee split arithmetic overflowed.
@@ -1224,6 +1232,12 @@ pub enum EscrowError {
     LegalHoldBlocksAttestations = 339,
     /// pause blocks attestations.
     PausedBlocksAttestations = 340,
+    /// Admin configuration setter blocked by an operational pause (see [`guard_admin_config`]).
+    PausedBlocksAdminConfig = 341,
+    /// Admin configuration setter blocked by an active legal hold (see [`guard_admin_config`]).
+    LegalHoldBlocksAdminConfig = 342,
+    /// Admin configuration setter blocked by an active dispute (see [`guard_admin_config`]).
+    DisputeBlocksAdminConfig = 343,
 }
 
 #[inline(always)]
@@ -1398,6 +1412,19 @@ pub(crate) fn guard_not_legal_hold(env: &Env, error: EscrowError) {
 #[inline(always)]
 pub(crate) fn guard_not_disputed(env: &Env, error: EscrowError) {
     ensure(env, !StarfundEscrow::is_dispute_active(env.clone()), error);
+}
+
+/// Shared guard: assert that admin economic-configuration setters are not frozen.
+///
+/// Admin setters that reshape escrow terms (funding target, funding deadline, yield, maturity
+/// horizon) must not run while the escrow is paused, under a legal hold, or in a dispute.
+/// Composes [`guard_not_paused`] (admin family, so any pause blocks), [`guard_not_legal_hold`]
+/// and [`guard_not_disputed`].
+#[inline(always)]
+pub(crate) fn guard_admin_config(env: &Env) {
+    guard_not_paused(env, EscrowError::PausedBlocksAdminConfig, PauseEntry::Admin);
+    guard_not_legal_hold(env, EscrowError::LegalHoldBlocksAdminConfig);
+    guard_not_disputed(env, EscrowError::DisputeBlocksAdminConfig);
 }
 
 /// Predicate: `true` when `status` is one of the **terminal** escrow states
@@ -7088,6 +7115,7 @@ impl StarfundEscrow {
 
     pub fn update_funding_target(env: Env, new_target: i128, expected_nonce: u32) -> InvoiceEscrow {
         let mut escrow = Self::load_escrow_require_admin(&env);
+        guard_admin_config(&env);
         Self::consume_admin_nonce(&env, expected_nonce);
 
         ensure(&env, new_target > 0, EscrowError::TargetNotPositive);
@@ -7197,6 +7225,7 @@ impl StarfundEscrow {
     /// | `Some(d)`, maturity set, and `maturity - d < 30 days` | [`EscrowError::MaturityTooCloseToFundingDeadline`] |
     pub fn update_funding_deadline(env: Env, new_deadline: Option<u64>, expected_nonce: u32) {
         let escrow = Self::load_escrow_require_admin(&env);
+        guard_admin_config(&env);
         Self::consume_admin_nonce(&env, expected_nonce);
 
         ensure(
@@ -9060,6 +9089,7 @@ impl StarfundEscrow {
     /// The updated [`InvoiceEscrow`] snapshot.
     pub fn update_yield_bps(env: Env, new_yield_bps: i64) -> InvoiceEscrow {
         let mut escrow = Self::load_escrow_require_admin(&env);
+        guard_admin_config(&env);
 
         guard_status_eq(&env, escrow.status, 0, EscrowError::YieldBpsUpdateNotOpen);
 
@@ -9119,6 +9149,7 @@ impl StarfundEscrow {
     /// Emits [`FundingDeadlineExtended`] with `invoice_id`, `old_deadline`, and `new_deadline`.
     pub fn extend_funding_deadline(env: Env, new_deadline: u64) -> u64 {
         let escrow = Self::load_escrow_require_admin(&env);
+        guard_admin_config(&env);
 
         guard_status_eq(
             &env,
@@ -9195,6 +9226,7 @@ impl StarfundEscrow {
 
     pub fn update_maturity_max_horizon(env: Env, new_horizon: u64) -> u64 {
         let escrow = Self::load_escrow_require_admin(&env);
+        guard_admin_config(&env);
 
         let old_horizon = env
             .storage()
