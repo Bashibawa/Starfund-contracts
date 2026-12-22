@@ -29,8 +29,10 @@ pub use test_utils::{
 // modules stay assertion-focused and each test still owns a fresh Env. The
 // broader regression tree is stale relative to the current contract API and
 // is kept out of the default test build until each module's compatibility
-// layer is refreshed (see the per-module notes below).
+// layer is refreshed (see the per-module notes below). Keep the focused
+// close and dispute-release coverage enabled for the canonical repair path.
 mod dispute_release;
+mod close_escrow_tests;
 mod allowlist_compaction_tests;
 mod claim_rollback_tests;
 mod collateral_storage_tests;
