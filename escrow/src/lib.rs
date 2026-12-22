@@ -3760,6 +3760,11 @@ impl StarfundEscrow {
                     deadline < maturity,
                     EscrowError::FundingDeadlineAtOrAfterMaturity,
                 );
+                ensure(
+                    &env,
+                    maturity.saturating_sub(deadline) >= MIN_MATURITY_AFTER_FUNDING_DEADLINE_SECS,
+                    EscrowError::MaturityTooCloseToFundingDeadline,
+                );
             }
         }
 
