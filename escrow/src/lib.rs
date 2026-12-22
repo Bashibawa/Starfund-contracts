@@ -5522,9 +5522,14 @@ impl StarfundEscrow {
             };
             // Wrong-scope unpause is an explicit error, never a silent no-op.
             if scope != PauseScope::All && scope != effective_scope {
-                fail(&env, EscrowError::PauseScopeMismatch);
+                fail(&env, EscrowError::PauseClearScopeMismatch);
             }
             env.storage().instance().remove(&DataKey::PauseState);
+            // Clear the activation ledger atomically with the typed state and
+            // the legacy `Paused` flag (issue #562): a cleared pause must leave
+            // no stale `PausedAt` timestamp behind so `get_paused_at()` returns
+            // `None` after an explicit clear.
+            env.storage().instance().remove(&DataKey::PausedAt);
             env.storage().instance().set(&DataKey::Paused, &false);
             PausedChanged {
                 name: symbol_short!("paused"),
@@ -5723,7 +5728,12 @@ impl StarfundEscrow {
     }
 
     /// Read the ledger timestamp of the most recent `set_paused(true)` call
-    /// ([`DataKey::PausedAt`]); `None` if the pause has never been activated.
+    /// ([`DataKey::PausedAt`]); `None` while no pause has ever been activated or
+    /// after the active pause has been explicitly cleared by `set_paused(false,
+    /// ..)`. The key is removed atomically with [`DataKey::Paused`] and
+    /// [`DataKey::PauseState`] on every explicit clear (issue #562). Auto-expiry
+    /// performs no storage rewrite, so an expired-but-uncleaned pause still
+    /// reports the timestamp of its activation.
     pub fn get_paused_at(env: Env) -> Option<u64> {
         env.storage().instance().get(&DataKey::PausedAt)
     }
