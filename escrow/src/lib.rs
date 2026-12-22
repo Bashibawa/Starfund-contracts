@@ -627,6 +627,11 @@ pub const MIN_PAUSE_TOGGLE_WINDOW_SECS: u64 = 60; // 1 minute
 /// Maximum rate-limit window (seconds) accepted by [`StarfundEscrow::set_pause_rate_limit`].
 pub const MAX_PAUSE_TOGGLE_WINDOW_SECS: u64 = 7_776_000; // 90 days
 
+/// Maximum legal-hold clear delay (seconds) accepted by [`StarfundEscrow::init`].
+/// Bounds `now + delay` in [`StarfundEscrow::request_clear_legal_hold`] so a hold can never
+/// become permanently unclearable through timestamp overflow.
+pub const MAX_LEGAL_HOLD_CLEAR_DELAY_SECS: u64 = 7_776_000; // 90 days
+
 /// Stable typed errors emitted by StarFund escrow entrypoints.
 ///
 /// Codes are append-only: never reuse or renumber a variant. Client SDKs should branch on the
@@ -897,8 +902,11 @@ pub enum EscrowError {
     LegalHoldClearDelayOverflow = 152,
     /// [`StarfundEscrow::request_clear_legal_hold`] called while no legal hold is active.
     LegalHoldNotActive = 153,
+    /// [`StarfundEscrow::init`] rejected a `legal_hold_clear_delay` above
+    /// [`MAX_LEGAL_HOLD_CLEAR_DELAY_SECS`].
+    LegalHoldClearDelayExceedsMax = 305,
     /// [`StarfundEscrow::raise_legal_hold_clear_delay`] did not strictly raise the delay.
-    LegalHoldClearDelayNotRaised = 305,
+    LegalHoldClearDelayNotRaised = 306,
     /// Funding deadline has passed, new deposits are rejected.
     FundingDeadlinePassed = 164,
 
@@ -3747,6 +3755,14 @@ impl StarfundEscrow {
                 &env,
                 cap <= SUPPORTED_MAX_UNIQUE_INVESTORS,
                 EscrowError::MaxUniqueInvestorsExceedsSupported,
+            );
+        }
+
+        if let Some(delay) = legal_hold_clear_delay {
+            ensure(
+                &env,
+                delay <= MAX_LEGAL_HOLD_CLEAR_DELAY_SECS,
+                EscrowError::LegalHoldClearDelayExceedsMax,
             );
         }
 
