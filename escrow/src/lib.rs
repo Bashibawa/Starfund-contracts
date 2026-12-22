@@ -8186,6 +8186,10 @@ impl StarfundEscrow {
     /// payout_i      = contribution_i × settle_pool_i / total_principal   (floor)
     /// ```
     ///
+    /// Summing `payout_i` across all recorded investors guarantees that
+    /// `get_settlement_pool()` matches `Σ_i compute_investor_payout(i)` exactly for both
+    /// tiered and untiered escrows.
+    ///
     /// # Base-yield pool vs. tier-weighted pool
     ///
     /// [`StarfundEscrow::settle`] still reports a **base-yield** `settle_pool` in its
