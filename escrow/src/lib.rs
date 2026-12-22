@@ -6937,36 +6937,71 @@ impl StarfundEscrow {
     ///
     /// # Returns
     /// A `Vec<Address>` containing the allowlisted addresses within the requested page.
+    /// Use [`StarfundEscrow::get_allowlisted_investors_page`] for an explicit continuation.
     pub fn get_allowlisted_investors(env: Env, start: u32, limit: u32) -> Vec<Address> {
+        Self::get_allowlisted_investors_page(env, start, limit).investors
+    }
+
+    /// Companion page view to [`StarfundEscrow::get_allowlisted_investors`] that makes
+    /// the pagination continuation **explicit**.
+    ///
+    /// Defensive `InvestorAllowlisted` filtering can drop index slots, so a page may
+    /// be short without being the last. This view keeps scanning index slots from
+    /// `start` until it has collected up to `limit` (clamped to
+    /// [`MAX_INVESTOR_READ_BATCH`]) live addresses or reaches the end of the index, and
+    /// reports:
+    ///
+    /// - `investors` — the live allowlisted addresses found in this scan window.
+    /// - `next_offset` — the index slot to pass as `start` on the next call.
+    /// - `done` — `true` when the end of the allowlist index has been reached.
+    ///   When `done` is `false`, callers must continue from `next_offset` even if
+    ///   `investors` is empty.
+    pub fn get_allowlisted_investors_page(
+        env: Env,
+        start: u32,
+        limit: u32,
+    ) -> AllowlistedInvestorsPage {
         let len = Self::allowlist_index_len(&env);
+        let mut investors = Vec::new(&env);
 
         let (start, end) =
             match Self::paginate_window(start, limit, MAX_INVESTOR_READ_BATCH, len) {
                 Some(w) => w,
-                None => return Vec::new(&env),
+                None => {
+                    return AllowlistedInvestorsPage {
+                        investors,
+                        next_offset: if start >= len { len } else { start },
+                        done: start >= len,
+                    };
+                }
             };
 
-        let mut result = Vec::new(&env);
-        for i in start..end {
+        let actual_limit = limit.min(MAX_INVESTOR_READ_BATCH);
+        let mut i = start;
+        while i < len && investors.len() < actual_limit {
             let page = i / ALLOWLIST_PAGE_SIZE;
             let offset = i % ALLOWLIST_PAGE_SIZE;
-            let addr = match Self::allowlist_page(&env, page).get(offset) {
-                Some(addr) => addr,
-                None => continue,
-            };
-            // Only include addresses that are still allowlisted. Revokes are removed
-            // from the index, so this is a defensive re-check (INV-AL-05) that also
-            // filters entries whose persistent flag has been archived.
-            let is_al: bool = env
-                .storage()
-                .persistent()
-                .get(&DataKey::InvestorAllowlisted(addr.clone()))
-                .unwrap_or(false);
-            if is_al {
-                result.push_back(addr);
+            if let Some(addr) = Self::allowlist_page(&env, page).get(offset) {
+                // Only include addresses that are still allowlisted. Revokes are removed
+                // from the index, so this is a defensive re-check (INV-AL-05) that also
+                // filters entries whose persistent flag has been archived.
+                let is_al: bool = env
+                    .storage()
+                    .persistent()
+                    .get(&DataKey::InvestorAllowlisted(addr.clone()))
+                    .unwrap_or(false);
+                if is_al {
+                    investors.push_back(addr);
+                }
             }
+            i += 1;
         }
-        result
+
+        AllowlistedInvestorsPage {
+            investors,
+            next_offset: i,
+            done: i >= len,
+        }
     }
 
     /// Returns the total number of currently-allowlisted addresses.
@@ -10691,6 +10726,22 @@ pub struct FundingRecordsPage {
     /// Investor-index slot to pass as `start` on the next call.
     pub next_offset: u32,
     /// `true` when the end of the investor index has been reached.
+    pub done: bool,
+}
+
+/// Read-only page returned by [`StarfundEscrow::get_allowlisted_investors_page`].
+///
+/// `next_offset` is the allowlist-index slot to resume from and `done` indicates
+/// whether the end of the allowlist index has been reached. Filtering may leave
+/// `investors` short of the requested limit while `done` is still `false`.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct AllowlistedInvestorsPage {
+    /// Live allowlisted addresses found in this scan window.
+    pub investors: Vec<Address>,
+    /// Allowlist-index slot to pass as `start` on the next call.
+    pub next_offset: u32,
+    /// `true` when the end of the allowlist index has been reached.
     pub done: bool,
 }
 
