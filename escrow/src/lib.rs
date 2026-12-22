@@ -4522,6 +4522,26 @@ impl StarfundEscrow {
             .unwrap_or(0)
     }
 
+    /// Returns the fee accrual remainder carried between [`StarfundEscrow::release`] and
+    /// [`StarfundEscrow::withdraw`] calls, in `1/10_000` token-unit numerator form (`0..=9_999`).
+    ///
+    /// Each disbursement computes `fee = (amount * fee_bps + remainder) / 10_000` and stores
+    /// `(amount * fee_bps + remainder) % 10_000` back here. The stored value is therefore a
+    /// sub-unit fraction of a token base unit, not a token amount, and it cannot be transferred.
+    ///
+    /// Dust policy: the remainder is never collected as protocol fee and is never paid to the
+    /// SME. After the final release or withdrawal it persists unchanged as a permanent residue,
+    /// bounded below one base unit of fee. Auditors can reconcile fees exactly, in integers:
+    /// `sum(fee paid) * 10_000 + remainder == sum(amount * fee_bps)`.
+    ///
+    /// Reads `0` when unset, including for instances predating [`DataKey::FeeAccrualRemainder`].
+    pub fn get_fee_accrual_remainder(env: Env) -> i128 {
+        env.storage()
+            .instance()
+            .get(&DataKey::FeeAccrualRemainder)
+            .unwrap_or(0)
+    }
+
     /// Admin-only setter for the protocol fee in basis points.
     ///
     /// Valid values are `0..=10_000`. Out-of-range values fail with
