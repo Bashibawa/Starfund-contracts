@@ -33,6 +33,7 @@ pub use test_utils::{
 mod dispute_release;
 mod allowlist_compaction_tests;
 mod claim_rollback_tests;
+mod collateral_storage_tests;
 mod token_balance_tests;
 mod yield_tiers_page_tests;
 
