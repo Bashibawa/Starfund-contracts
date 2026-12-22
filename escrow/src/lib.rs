@@ -9648,6 +9648,12 @@ impl StarfundEscrow {
     /// decremented by one (floor: 0, via saturating arithmetic). Status always remains 0;
     /// `unfund` never triggers a state transition in either direction.
     ///
+    /// Tier-state policy: a partial unfund (residual contribution > 0) preserves the
+    /// investor's persisted tier state (effective yield, claim-not-before, committed lock).
+    /// The residual keeps its original tier, so a later `fund` continues to earn that yield.
+    /// Only a full unfund (residual contribution == 0) clears the tier state, so a later
+    /// deposit re-qualifies for the current yield tier.
+    ///
     /// # Parameters
     /// - `investor`: The address whose contribution is being reduced. Must match `require_auth`.
     /// - `amount`: The positive amount to withdraw (must be Γëñ recorded contribution).
@@ -9710,6 +9716,11 @@ impl StarfundEscrow {
 
         // 6. Effects ΓÇö update contribution (checks-effects-interactions).
         Self::set_persistent_investor_contribution(&env, investor.clone(), remaining_contribution);
+        // Tier state is kept on partial unfunds so the residual retains its yield tier;
+        // it is cleared only when the investor's position is fully withdrawn.
+        if remaining_contribution == 0 {
+            Self::clear_persistent_investor_tier_state(&env, investor.clone());
+        }
 
         // 7. Clear the investor registration when the contribution reaches zero.
         // This keeps the paginated investor index and the distinct-funder count aligned,
