@@ -73,9 +73,7 @@ use soroban_sdk::{token::TokenClient, Address, Env, MuxedAddress};
 /// then verify SEP-41-style conservation: sender decreases and recipient increases by exactly
 /// `amount`.
 ///
-/// This is a generic outbound transfer helper: `recipient` may be any party (SME, investor,
-/// treasury, etc.) depending on the caller. It performs strict balance-delta verification through
-/// atomic balance checks:
+/// This function performs strict balance-delta verification through atomic balance checks:
 /// 1. Records pre-transfer balances for both sender and recipient
 /// 2. Executes transfer using [`MuxedAddress::from`] for Stellar compatibility
 /// 3. Records post-transfer balances and calculates exact deltas
@@ -91,7 +89,7 @@ use soroban_sdk::{token::TokenClient, Address, Env, MuxedAddress};
 /// * `env` - The Soroban environment
 /// * `token_addr` - Address of the SEP-41 token contract
 /// * `from` - Address transferring from (usually this escrow contract)
-/// * `recipient` - Address receiving the tokens (any outbound recipient)
+/// * `recipient` - Address receiving the tokens
 /// * `amount` - Amount to transfer (must be positive)
 ///
 /// # Errors
