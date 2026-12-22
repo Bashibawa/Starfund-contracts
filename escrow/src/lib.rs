@@ -6304,18 +6304,8 @@ impl StarfundEscrow {
                 Some(s) => (s.scope, s.reason),
                 // Legacy global pause (Paused set, no typed state) is treated as All.
                 None if now_active => (PauseScope::All, PauseReason::Incident),
-                // Nothing to clear ΓÇö harmless no-op.
-                None => {
-                    PausedChanged {
-                        name: symbol_short!("paused"),
-                        invoice_id: escrow.invoice_id.clone(),
-                        active: 0,
-                        scope,
-                        reason,
-                    }
-                    .publish(&env);
-                    return;
-                }
+                // Nothing to clear ΓÇö harmless no-op: no state change, no event, no rate-limit count.
+                None => return,
             };
             // Wrong-scope unpause is an explicit error, never a silent no-op.
             if scope != PauseScope::All && scope != effective_scope {
