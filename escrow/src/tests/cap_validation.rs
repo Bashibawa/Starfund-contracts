@@ -1118,7 +1118,7 @@ fn test_lower_cap_emits_event() {
     assert_eq!(
         env.events().all(),
         std::vec![MaxUniqueInvestorsCapLowered {
-            name: symbol_short!("inv_cap"),
+            name: symbol_short!("lower_cap"),
             invoice_id: client.get_escrow().invoice_id,
             old_cap: 5,
             new_cap: 3,
@@ -2652,7 +2652,7 @@ fn test_raise_max_per_investor_emits_event() {
 
     let all_events = env.events().all();
     let expected = MaxPerInvestorCapRaised {
-        name: symbol_short!("inv_cap"),
+        name: symbol_short!("pinv_hi"),
         invoice_id: client.get_escrow().invoice_id,
         old_cap: 50_000_000_000i128,
         new_cap: 75_000_000_000i128,

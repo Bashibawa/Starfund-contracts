@@ -7298,7 +7298,7 @@ impl StarfundEscrow {
             .set(&keys::max_unique_investors_cap(), &new_cap);
 
         MaxUniqueInvestorsCapLowered {
-            name: symbol_short!("inv_cap"),
+            name: symbol_short!("lower_cap"),
             invoice_id: escrow.invoice_id.clone(),
             old_cap,
             new_cap,
@@ -7445,7 +7445,7 @@ impl StarfundEscrow {
             .set(&keys::max_per_investor_cap(), &new_cap);
 
         MaxPerInvestorCapRaised {
-            name: symbol_short!("inv_cap"),
+            name: symbol_short!("pinv_hi"),
             invoice_id: escrow.invoice_id,
             old_cap,
             new_cap,
@@ -7518,7 +7518,7 @@ impl StarfundEscrow {
             .set(&keys::max_per_investor_cap(), &new_cap);
 
         MaxPerInvestorCapLowered {
-            name: symbol_short!("inv_cap"),
+            name: symbol_short!("pinv_lo"),
             invoice_id: escrow.invoice_id,
             old_cap,
             new_cap,
