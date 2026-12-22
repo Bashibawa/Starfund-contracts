@@ -737,6 +737,13 @@ pub enum EscrowError {
     InvestorBatchEmpty = 70,
     /// [`StarfundEscrow::set_investors_allowlisted`] exceeded [`MAX_INVESTOR_ALLOWLIST_BATCH`].
     InvestorBatchTooLarge = 71,
+    /// [`StarfundEscrow::set_allowlist_limit`] received a limit outside the allowed range,
+    /// or below the current number of allowlisted investors.
+    AllowlistLimitOutOfRange = 72,
+    /// Adding an investor would exceed the configured allowlist capacity.
+    AllowlistCapacityReached = 73,
+    /// A token amount did not meet the exact decimal-scale requirement for the funding token.
+    FundingTokenScaleInvalid = 74,
     /// [`StarfundEscrow::fund_batch`] received an empty entries vector.
     FundingBatchEmpty = 82,
     /// [`StarfundEscrow::fund_batch`] exceeded [`MAX_FUND_BATCH`].
@@ -6545,6 +6552,45 @@ impl StarfundEscrow {
     /// scanning the index and issuing one persistent read per address.
     pub fn get_allowlisted_investors_count(env: Env) -> u32 {
         Self::allowlist_index_len(&env)
+    }
+
+    pub fn get_allowlist_limit(env: Env) -> u32 {
+        env.storage()
+            .instance()
+            .get(&DataKey::AllowlistLimit)
+            .unwrap_or(DEFAULT_ALLOWLIST_LIMIT)
+    }
+
+    pub fn set_allowlist_limit(env: Env, limit: u32) {
+        let _escrow = Self::load_escrow_require_admin(&env);
+        ensure(
+            &env,
+            limit >= MIN_ALLOWLIST_LIMIT && limit <= MAX_ALLOWLIST_LIMIT,
+            EscrowError::AllowlistLimitOutOfRange,
+        );
+        // A limit below the current allowlist size would leave existing entries
+        // over capacity, so every subsequent addition would fail.
+        ensure(
+            &env,
+            limit >= Self::allowlist_index_len(&env),
+            EscrowError::AllowlistLimitOutOfRange,
+        );
+        env.storage()
+            .instance()
+            .set(&DataKey::AllowlistLimit, &limit);
+    }
+
+    pub fn get_allowlist_metadata(env: Env) -> AllowlistMetadata {
+        let schema_version = env
+            .storage()
+            .instance()
+            .get::<DataKey, u32>(&DataKey::Version)
+            .unwrap_or(0);
+        AllowlistMetadata {
+            schema_version,
+            is_active: Self::is_allowlist_active(env.clone()),
+            allowlisted_count: Self::allowlist_index_len(&env),
+        }
     }
 
     /// Convenience alias for [`StarfundEscrow::set_legal_hold`] with `active = false`.
