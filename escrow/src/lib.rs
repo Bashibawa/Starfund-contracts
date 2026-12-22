@@ -2362,8 +2362,13 @@ pub struct PartialRelease {
     pub name: Symbol,
     #[topic]
     pub invoice_id: Symbol,
+    /// Net amount transferred to the SME `recipient` (`gross - fee`).
     pub amount: i128,
     pub recipient: Address,
+    /// Gross amount released from the escrow principal (`amount + fee`).
+    pub gross: i128,
+    /// Protocol fee routed to [`DataKey::Treasury`] (`0` when `protocol_fee_bps == 0`).
+    pub fee: i128,
 }
 
 #[contractevent]
@@ -2372,8 +2377,13 @@ pub struct FinalRelease {
     pub name: Symbol,
     #[topic]
     pub invoice_id: Symbol,
+    /// Net amount transferred to the SME `recipient` (`gross - fee`).
     pub amount: i128,
     pub recipient: Address,
+    /// Gross amount released from the escrow principal (`amount + fee`).
+    pub gross: i128,
+    /// Protocol fee routed to [`DataKey::Treasury`] (`0` when `protocol_fee_bps == 0`).
+    pub fee: i128,
 }
 
 #[contractevent]
@@ -7955,6 +7965,8 @@ impl StarfundEscrow {
                 invoice_id: escrow.invoice_id.clone(),
                 amount: net,
                 recipient: sme.clone(),
+                gross: amount,
+                fee,
             }
             .publish(&env);
         } else {
@@ -7963,6 +7975,8 @@ impl StarfundEscrow {
                 invoice_id: escrow.invoice_id.clone(),
                 amount: net,
                 recipient: sme.clone(),
+                gross: amount,
+                fee,
             }
             .publish(&env);
         }
