@@ -3112,7 +3112,7 @@ pub struct InvestorPayoutClaimed {
     /// Gross payout transferred to the investor in the funding token.
     pub payout: i128,
     /// Investor's effective yield in basis points (from stored position).
-    pub effective_yield_bps: u32,
+    pub effective_yield_bps: i64,
     /// Original commitment duration in seconds (from stored position).
     pub commitment_lock_secs: u64,
 }
@@ -4523,7 +4523,7 @@ impl StarfundEscrow {
     /// | Funding has commenced (`funded_amount > 0`) | [`EscrowError::PayerImmutableAfterFunding`] |
     /// | `new_payer == current payer` | [`EscrowError::NewPayerSameAsCurrent`] |
     pub fn rotate_payer(env: Env, new_payer: Address, expected_nonce: u32) -> InvoiceEscrow {
-        Self::guard_not_legal_hold(&env, EscrowError::LegalHoldBlocksPayerRotation);
+        guard_not_legal_hold(&env, EscrowError::LegalHoldBlocksPayerRotation);
         guard_not_paused(
             &env,
             EscrowError::PausedBlocksPayerRotation,
@@ -6354,7 +6354,7 @@ impl StarfundEscrow {
         }
 
         let commitment = SmeCollateralCommitment {
-            asset,
+            asset: asset.clone(),
             amount,
             recorded_at: now,
         };
@@ -7814,10 +7814,8 @@ impl StarfundEscrow {
         Self::consume_admin_nonce(&env, expected_nonce);
 
         // Check operational pause is not active (issue #250)
-        if let Some(pause_state) = Self::get_pause_state(env.clone()) {
-            if pause_state.active != 0 {
-                fail(&env, EscrowError::PauseBlocksMigrate)
-            }
+        if Self::get_pause_state(env.clone()).is_some() {
+            fail(&env, EscrowError::PauseBlocksMigrate)
         }
 
         // Check legal hold is not active (issue #250)
@@ -7874,10 +7872,8 @@ impl StarfundEscrow {
         Self::consume_admin_nonce(&env, expected_nonce);
 
         // Check operational pause is not active (issue #249)
-        if let Some(pause_state) = Self::get_pause_state(env.clone()) {
-            if pause_state.active != 0 {
-                fail(&env, EscrowError::PauseBlocksUpgrade)
-            }
+        if Self::get_pause_state(env.clone()).is_some() {
+            fail(&env, EscrowError::PauseBlocksUpgrade)
         }
 
         // Check legal hold is not active (issue #249)
@@ -8976,7 +8972,6 @@ impl StarfundEscrow {
 
         // Populate event metadata from stored investor position (issue #432).
         let effective_yield_bps = Self::get_persistent_investor_effective_yield(&env, investor.clone())
-            .map(|y| y as u32)
             .unwrap_or(escrow.yield_bps);
         let commitment_lock_secs = Self::get_persistent_investor_committed_lock_secs(&env, investor.clone());
 
